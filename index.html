@@ -1023,7 +1023,7 @@ const icon=(n,s=20)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24
 'use strict';
 /* ================= Núcleo ================= */
 const BLANCO=!!SEED.blank;
-const VERSION='4.24.1 · bloque 6';
+const VERSION='4.24.2 · bloque 6';
 const SKEY=BLANCO?'latamks_alm_blanco_v1':'latamks_alm_maqueta_v22',UKEY=BLANCO?'latamks_alm_ui_blanco':'latamks_alm_ui_v2';
 const hoyReal=()=>{const t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
 let HOY=BLANCO?hoyReal():SEED.hoy;
@@ -8147,6 +8147,64 @@ ACT.reEppGo=async(v,el)=>{if(!RE||(!RE.vaciar&&!RE.filas.length))return;if((($('
  const vac=!!RE.vaciar;await sbAccion(el,'Reiniciando…',async()=>{const {data,error}=await SB.rpc('alm_epp_reiniciar',{p:RE.vaciar?{confirmar:'REINICIAR EPP',vaciar:true,filas:[]}:{confirmar:'REINICIAR EPP',archivo:RE.archivo,filas:RE.filas}});if(error)throw error;RE=null;
   await cargarDatos();closeModal();rerender();toast(vac?`${esc(data.documento)}: ${data.en_cero} EPP quedaron en 0. Cuando el conteo esté validado, cárgalo con el Excel.`:`${esc(data.documento)}: ${data.ajustados} EPP ajustados, ${data.nuevos} creados y ${data.en_cero} quedaron en 0. Valor del EPP: ${mm(+data.valor||0)}.`,'ok')})};
 {const _vi=VIEWS.eppinv;VIEWS.eppinv=function(){let h=_vi.apply(this,arguments);if(U.user&&U.user.rol==='Gerencia'){const k='<div class="acts">'+xbtns('eppinv')+'</div>';if(h.includes(k))h=h.replace(k,'<div class="acts">'+xbtns('eppinv')+`<button class="btn ghost" data-act="reEpp">${icon('upload',16)}Reiniciar inventario de EPP (Excel)</button></div>`)}return h}}
+
+/* =====================================================================
+   v4.24.2 · 3D del semirremolque: las piezas se encienden por la
+   DESCRIPCIÓN de las líneas del BOM.
+   El 3D estimado del semirremolque (v4.18.0) tiene secciones propias
+   (CUERPO, TAPAS, ANILLOS, DIVISIONES Y ROMPEOLAS…) y ninguna pieza trae
+   código. Si el BOM del proyecto usa otras secciones (ej. el 00039 solo
+   tiene «ARMADO CUERPO»), ninguna pieza encontraba su línea y el tanque
+   se veía vacío aunque hubiera entregas.
+   Ahora, a cada pieza que no encontró código ni sección se le buscan las
+   líneas del BOM por palabras de la descripción (LAMINA CUERPO 2096/2232,
+   TAPA TRASERA, DIVISION, ROMPEOLA, ANILLO, MANHOLE, VALVULA, ESCALERA,
+   KING PIN, TREN DE APOYO, CHASIS, EJE, GUARDABARRO, BICICLETERO,
+   EXTINTOR). Si una familia trae líneas con lado (DELANTERO / TRASERO o el
+   diámetro), cada pieza usa solo las de su lado. El avance de la pieza =
+   unidades entregadas ÷ unidades del BOM de esas líneas.
+   Lo que no tiene pieza dibujada (intercambiador de calor, ángulos…) no
+   enciende nada. Solo lee datos: no hay SQL nuevo.
+   ===================================================================== */
+const SR_FAM=[
+ {pt:/^Lámina cuerpo delantero/,fam:l=>/L[AÁ]MINA/.test(l)&&/CUERPO/.test(l)&&!/CAJA|LATERAL/.test(l),lado:l=>/2096|2\.096|DELANTER/.test(l),hay:l=>/2096|2\.096|2232|2\.232|DELANTER|TRASER/.test(l)},
+ {pt:/^Lámina cuerpo trasero/,fam:l=>/L[AÁ]MINA/.test(l)&&/CUERPO/.test(l)&&!/CAJA|LATERAL/.test(l),lado:l=>/2232|2\.232|TRASER/.test(l),hay:l=>/2096|2\.096|2232|2\.232|DELANTER|TRASER/.test(l)},
+ {pt:/^Lámina sección cónica/,fam:l=>/C[OÓ]NIC|\bCONO\b/.test(l)||(/L[AÁ]MINA/.test(l)&&/TRANSICI/.test(l))},
+ {pt:/^Tapa frontal/,fam:l=>/\bTAPA\b/.test(l)&&!/DIVISI|INTERCAMB|MANHOLE|CAJA|V[AÁ]LVULA/.test(l),lado:l=>/DELANTER|FRONTAL/.test(l),hay:l=>/DELANTER|FRONTAL|TRASER|POSTERIOR/.test(l)},
+ {pt:/^Tapa posterior/,fam:l=>/\bTAPA\b/.test(l)&&!/DIVISI|INTERCAMB|MANHOLE|CAJA|V[AÁ]LVULA/.test(l),lado:l=>/TRASER|POSTERIOR/.test(l),hay:l=>/DELANTER|FRONTAL|TRASER|POSTERIOR/.test(l)},
+ {pt:/^Anillo cuerpo delantero/,fam:l=>/ANILLO/.test(l),lado:l=>/DELANTER|2190|2\.190/.test(l),hay:l=>/DELANTER|TRASER|2190|2\.190|2326|2\.326/.test(l)},
+ {pt:/^Anillo cuerpo trasero/,fam:l=>/ANILLO/.test(l),lado:l=>/TRASER|2326|2\.326/.test(l),hay:l=>/DELANTER|TRASER|2190|2\.190|2326|2\.326/.test(l)},
+ {pt:/^Tapa división/,fam:l=>/DIVISI/.test(l)},
+ {pt:/^Rompeolas cuerpo delantero/,fam:l=>/ROMPEOLA/.test(l),lado:l=>/DELANTER/.test(l),hay:l=>/DELANTER|TRASER/.test(l)},
+ {pt:/^Rompeolas cuerpo trasero/,fam:l=>/ROMPEOLA/.test(l),lado:l=>/TRASER/.test(l),hay:l=>/DELANTER|TRASER/.test(l)},
+ {pt:/^Manhole/,fam:l=>/MAN ?HOLE|BOCA DE VISITA/.test(l)&&!/CAJA|PROTECCI|LATERAL/.test(l)},
+ {pt:/^Válvula interna/,fam:l=>/V[AÁ]LVULA/.test(l)},
+ {pt:/^Escalera frontal/,fam:l=>/ESCALERA/.test(l)&&!/INTERN/.test(l)},
+ {pt:/^Escalera interna/,fam:l=>/ESCALERA/.test(l)&&/INTERN/.test(l)},
+ {pt:/^Estructura king pin/,fam:l=>/KING ?PIN|QUINTA RUEDA/.test(l)},
+ {pt:/^Tren de apoyo/,fam:l=>/TREN DE APOYO|PATAS? DE APOYO|LANDING/.test(l)},
+ {pt:/^Estructura chasis/,fam:l=>/CHASIS|LARGUERO|TRAVESA[ÑN]O|PARACHOQUE/.test(l)},
+ {pt:/^Eje /,fam:l=>/\bEJES?\b|LLANTA|\bRIN(ES)?\b|SUSPENSI/.test(l)},
+ {pt:/^Ensamble guardabarros/,fam:l=>/GUARDABARRO|GUARDAFANGO/.test(l)},
+ {pt:/^Bicicletero/,fam:l=>/BICICLETERO/.test(l)},
+ {pt:/^Soporte extintor/,fam:l=>/EXTINTOR/.test(l)}];
+function srLineas(p,f){const D=l=>String(l.desc||(MI[l.cod]||{}).desc||'').toUpperCase();
+ const fam=(p.bom||[]).filter(l=>f.fam(D(l)));if(!f.lado)return fam;
+ return fam.some(l=>f.hay(D(l)))?fam.filter(l=>f.lado(D(l))):fam}
+{const _gm=geoModel;geoModel=function(p,md,todo){const parts=_gm.apply(this,arguments);
+ try{const g=geoOf(md);if(!g||!g.sr||todo||!p||!(p.bom||[]).length)return parts;
+  const grp=new Map();
+  parts.forEach(pt=>{if(pt.line||!pt.noBom)return;const f=SR_FAM.find(x=>x.pt.test(pt.nm||''));if(!f)return;
+   const L=srLineas(p,f);if(!L.length)return;const k=SR_FAM.indexOf(f);(grp.get(k)||grp.set(k,{L,pts:[]}).get(k)).pts.push(pt)});
+  grp.forEach(({L,pts})=>{const q=L.reduce((a,l)=>a+(+l.q||0),0);const e=L.reduce((a,l)=>a+Math.min(+l.q||0,+l._ent||0),0);const fr=q?e/q:0;
+   const ins=pts.length===1?(fr>=1-1e-9?1:0):Math.floor(fr*pts.length+1e-9);
+   pts.forEach((pt,i)=>{pt.st=i<ins?'ok':fr>0?'par':'pend';pt.noBom=false;pt.secF=fr;pt.kw=L;if(L.length===1){pt.line=L[0];pt.cod=L[0].cod}})})}catch(e){console.error(e)}
+ return parts}}
+/* ficha de la pieza: las líneas del BOM que la encienden */
+{const _ti=t3Info;t3Info=function(){_ti.apply(this,arguments);const pt=T3S&&T3S.sel;const box=document.getElementById('t3info');if(!box||!pt||!pt.kw||pt.kw.length<2)return;
+ box.innerHTML=`<button class="ib t3x" data-act="t3Sel" aria-label="Cerrar">${icon('x',14)}</button><div class="t3h">${esc(pt.nm)}</div><div class="sub">Por la descripción del BOM · ${pt.kw.length} líneas</div>
+ <div class="kv" style="margin-top:8px;font-size:12.5px"><dt>Avance</dt><dd>${pct(pt.secF||0)}</dd><dt>Estado</dt><dd>${stat(T3ST[pt.st],pt.st==='ok'?'var(--ok)':pt.st==='par'?'var(--wa)':'var(--tx3)')}</dd></div>
+ <div style="margin-top:8px;font-size:12px;max-height:180px;overflow:auto">${pt.kw.map(l=>`<div style="padding:4px 0;border-top:1px solid var(--bd)">${cc(l.cod)} <span class="sub">${esc(l.desc||(MI[l.cod]||{}).desc||'')}</span><div class="sub">Entregado ${qf(l._ent||0)} de ${qf(l.q)}</div></div>`).join('')}</div>`}}
 
 </script>
 </body>
