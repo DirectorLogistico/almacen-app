@@ -1023,7 +1023,7 @@ const icon=(n,s=20)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24
 'use strict';
 /* ================= Núcleo ================= */
 const BLANCO=!!SEED.blank;
-const VERSION='4.25.0 · bloque 6';
+const VERSION='4.25.1 · bloque 6';
 const SKEY=BLANCO?'latamks_alm_blanco_v1':'latamks_alm_maqueta_v22',UKEY=BLANCO?'latamks_alm_ui_blanco':'latamks_alm_ui_v2';
 const hoyReal=()=>{const t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
 let HOY=BLANCO?hoyReal():SEED.hoy;
@@ -7342,18 +7342,21 @@ function fmmParse(pages,codigos){
  const RX=/([\d.,]+)\s+([\d.,]+)\s+([\d.,]+)\s+([\d.,]+)\s+([A-ZÁÉÍÓÚÑ]+(?:\s[A-ZÁÉÍÓÚÑ]+)?)\s+\$\s*([\d.,]+)\s+\$\s*([\d.,]+)\s+\$\s*([\d.,]+)\s*$/;
  const frag=l=>{if(l.refMax==null)return'';const s=l.it.filter(i=>i.x<l.refMax).map(i=>String(i.str).trim()).join('');
   return /^[A-Z0-9][A-Z0-9._\/-]*$/.test(s)?s:''};
- const rows=[];lines.forEach((l,i)=>{const m=l.t.match(RX);if(m&&l.refMax!=null)rows.push({i,l,m})});
+ /* v4.25.1 · formato B (FMM «salida entre usuarios»): P. Bruto · P. Neto · Cantidad · $ Valor FOB Total, sin unidad por línea */
+ const RX2=/([\d.,]+)\s+([\d.,]+)\s+([\d.,]+)\s+\$\s*([\d.,]+)\s*$/;
+ const rows=[];lines.forEach((l,i)=>{if(l.refMax==null)return;const m=l.t.match(RX);if(m){rows.push({i,l,m});return}const m2=l.t.match(RX2);if(m2&&frag(l))rows.push({i,l,m:m2,b:true})});
  /* documentos dentro del PDF: cada «Formulario de Movimiento de Mercancías N» y sus páginas de continuación */
  const docs=[];let cur=null;const pagN=pages.length;
  for(let p=0;p<pagN;p++){const L=lines.filter(l=>l.p===p);if(!L.length){cur=null;continue}
   const h=L.map(l=>l.t.match(/Formulario de Movimiento de Mercanc[ií]as\s+(\d{3}-\d{4,})/i)).find(Boolean);
   if(h){cur={fmm:h[1],pags:[p]};docs.push(cur)}
-  else if(cur&&L.some(l=>RX.test(l.t)||/^Subpartida/i.test(l.t)))cur.pags.push(p);else cur=null}
+  else if(cur&&L.some(l=>RX.test(l.t)||(l.refMax!=null&&RX2.test(l.t)&&frag(l))||/^Subpartida/i.test(l.t)))cur.pags.push(p);else cur=null}
  docs.forEach(d=>{const t=lines.filter(l=>l.p===d.pags[0]).map(l=>l.t).join('\n');
   const dm=(t.match(/Fecha Ejec\s*:\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/i)||t.match(/Fecha Emisi[oó]n\s*:\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/i));
   d.fecha=dm?`${dm[3]}-${dm[2].padStart(2,'0')}-${dm[1].padStart(2,'0')}`:'';
   d.usuario=((t.match(/Usuario\s*:\s*(.+?)(?:\s+Tipo Usuario|$)/im)||[])[1]||'').trim();
   d.destino=((t.match(/Usuario Destino[ ]*:[ ]*(.*?)(?:[ ]*Peso Neto|$)/im)||[])[1]||'').trim()||((t.match(/^[ ]*Cliente[ ]*:[ ]*(.+?)(?:[ ]+[\d.]+[ ]*$|$)/im)||[])[1]||'').trim();
+  if(/^[\d.,\s$]*$/.test(d.destino))d.destino='';
   d.operacion=((t.match(/(Operaci[oó]n de [A-Za-zÁÉÍÓÚáéíóú ]+)/)||[])[1]||'').trim();
   d.estado=((t.match(/\b(EJECUTADO|APROBADO|ANULADO|RADICADO|EN TRAMITE)\b/)||[])[1]||'')});
  const set=new Set((codigos||[]).map(c=>String(c).toUpperCase()));
@@ -7362,11 +7365,13 @@ function fmmParse(pages,codigos){
   for(let j=r.i-1;j>prevRow&&j>=r.i-4;j--){if(lines[j].p!==L.p)break;const f=frag(lines[j]);if(f)above.unshift(f)}
   for(let j=r.i+1;j<nextRow&&j<=r.i+4;j++){if(lines[j].p!==L.p)break;const f=frag(lines[j]);if(f)below.push(f)}
   /* los fragmentos de abajo que empiezan otra referencia (están justo encima de la fila siguiente) no son de esta fila */
-  const cands=[];const A=above.join(''),B=below.join('');
+  const cands=[];if(r.b){cands.push(same);const ok=set.has(same.toUpperCase());return{ref:same.toUpperCase(),encontrada:ok,cands,um:'',q:num(r.m[3]),qp:null,vu:(num(r.m[4])||0)/(num(r.m[3])||1),pag:L.p+1}}
+  const A=above.join(''),B=below.join('');
   [A+same+B,A+same,same+B,A+(below[0]||''),A,same,(above.slice(-1)[0]||'')+same+(below[0]||'')].forEach(c=>{if(c&&!cands.includes(c))cands.push(c)});
   const ok=cands.find(c=>set.has(c.toUpperCase()));
-  return{ref:(ok||cands[0]||'').toUpperCase(),encontrada:!!ok,cands,um:r.m[5],q:num(r.m[3]),qp:num(r.m[4]),vu:num(r.m[6]),pag:L.p+1}});
+  return{ref:(ok||cands[0]||'').toUpperCase(),encontrada:!!ok,cands,um:r.b?'':r.m[5],q:num(r.m[3]),qp:r.b?null:num(r.m[4]),vu:r.b?((num(r.m[4])||0)/(num(r.m[3])||1)):num(r.m[6]),pag:L.p+1}});
  docs.forEach(d=>{d.lineas=leer(d)});
+ for(let k=docs.length-1;k>=0;k--)if(!docs[k].lineas.length&&docs.some((x,q)=>q!==k&&x.fmm===docs[k].fmm&&x.lineas.length))docs.splice(k,1);
  const sal=docs.find(d=>/salida/i.test(d.operacion)&&/LATAMKS/i.test(d.usuario))||docs.find(d=>/LATAMKS/i.test(d.usuario))||docs[0]||null;
  return{docs,doc:sal,paginasSinTexto:pages.filter(p=>!p.items.some(i=>String(i.str).trim())).length}}
 let TFM=null;
