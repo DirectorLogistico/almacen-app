@@ -1023,7 +1023,7 @@ const icon=(n,s=20)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24
 'use strict';
 /* ================= Núcleo ================= */
 const BLANCO=!!SEED.blank;
-const VERSION='4.25.1 · bloque 6';
+const VERSION='4.25.2 · bloque 6';
 const SKEY=BLANCO?'latamks_alm_blanco_v1':'latamks_alm_maqueta_v22',UKEY=BLANCO?'latamks_alm_ui_blanco':'latamks_alm_ui_v2';
 const hoyReal=()=>{const t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
 let HOY=BLANCO?hoyReal():SEED.hoy;
@@ -8223,6 +8223,26 @@ Object.assign(ROLES,{[CONTAB]:{d:'Solo lectura: ve todo el menú, pero no crea, 
 if(typeof ROLES_TODOS!=='undefined'&&!ROLES_TODOS.includes(CONTAB))ROLES_TODOS.push(CONTAB);
 PERM[CONTAB]=[];
 NAV.forEach(n=>{if(n.id&&Array.isArray(n.r)&&n.r.includes('Gerencia')&&!n.r.includes(CONTAB))n.r.push(CONTAB)});
+
+/* =====================================================================
+   v4.25.2 · Tanque en 3D: girar hasta ver el tanque por DEBAJO.
+   El visor (app7) limitaba el giro vertical a −0,15…1,45 rad (casi no
+   bajaba del piso). Este módulo agrega, después de los controles
+   originales, un seguidor del arrastre que deja el giro vertical entre
+   −1,45 y 1,45 rad (de arriba a abajo). Mover (clic derecho / Shift),
+   acercar, pellizcar y tocar piezas siguen igual. Sin SQL.
+   ===================================================================== */
+const T3_PITCH_MIN=-1.45,T3_PITCH_MAX=1.45;
+{const _c=t3Controls;t3Controls=function(cv){_c.apply(this,arguments);let d=null;const toques=new Set();
+ cv.addEventListener('pointerdown',e=>{toques.add(e.pointerId);d=(toques.size===1&&e.button!==2&&!e.shiftKey)?{y:e.clientY,p:T3S.pitch}:null});
+ cv.addEventListener('pointermove',e=>{if(!d||!T3||toques.size!==1||!toques.has(e.pointerId))return;
+  d.p=Math.max(T3_PITCH_MIN,Math.min(T3_PITCH_MAX,d.p+(e.clientY-d.y)*.006));d.y=e.clientY;T3S.pitch=d.p;T3.dirty=true});
+ const fin=e=>{toques.delete(e.pointerId);if(!toques.size)d=null};
+ cv.addEventListener('pointerup',fin);cv.addEventListener('pointercancel',fin)}}
+/* Luz suave desde abajo, para que la cara inferior no se vea negra al girar el tanque
+   (solo toca el sombreador del visor 3D, reconocido por su línea de iluminación). */
+[window.WebGLRenderingContext,window.WebGL2RenderingContext].forEach(C=>{if(!C||C.prototype.__t3abajo)return;const _ss=C.prototype.shaderSource;C.prototype.__t3abajo=true;
+ C.prototype.shaderSource=function(s,src){const k='float hemi=0.30+0.14*(N.y*0.5+0.5);';if(typeof src==='string'&&src.includes(k))src=src.replace(k,k+'d+=max(-N.y,0.0)*0.38;');return _ss.call(this,s,src)}});
 
 </script>
 </body>
