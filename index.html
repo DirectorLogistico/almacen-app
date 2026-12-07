@@ -1023,7 +1023,7 @@ const icon=(n,s=20)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24
 'use strict';
 /* ================= Núcleo ================= */
 const BLANCO=!!SEED.blank;
-const VERSION='4.25.2 · bloque 6';
+const VERSION='4.25.3 · bloque 6';
 const SKEY=BLANCO?'latamks_alm_blanco_v1':'latamks_alm_maqueta_v22',UKEY=BLANCO?'latamks_alm_ui_blanco':'latamks_alm_ui_v2';
 const hoyReal=()=>{const t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
 let HOY=BLANCO?hoyReal():SEED.hoy;
@@ -8154,7 +8154,7 @@ ACT.reEppGo=async(v,el)=>{if(!RE||(!RE.vaciar&&!RE.filas.length))return;if((($('
 {const _vi=VIEWS.eppinv;VIEWS.eppinv=function(){let h=_vi.apply(this,arguments);if(U.user&&U.user.rol==='Gerencia'){const k='<div class="acts">'+xbtns('eppinv')+'</div>';if(h.includes(k))h=h.replace(k,'<div class="acts">'+xbtns('eppinv')+`<button class="btn ghost" data-act="reEpp">${icon('upload',16)}Reiniciar inventario de EPP (Excel)</button></div>`)}return h}}
 
 /* =====================================================================
-   v4.24.2 · 3D del semirremolque: las piezas se encienden por la
+   v4.24.2 · 3D del semirremolque (v4.25.3: «ANILLO TRANSICION» enciende la sección cónica, no los anillos del cuerpo): las piezas se encienden por la
    DESCRIPCIÓN de las líneas del BOM.
    El 3D estimado del semirremolque (v4.18.0) tiene secciones propias
    (CUERPO, TAPAS, ANILLOS, DIVISIONES Y ROMPEOLAS…) y ninguna pieza trae
@@ -8174,11 +8174,11 @@ ACT.reEppGo=async(v,el)=>{if(!RE||(!RE.vaciar&&!RE.filas.length))return;if((($('
 const SR_FAM=[
  {pt:/^Lámina cuerpo delantero/,fam:l=>/L[AÁ]MINA/.test(l)&&/CUERPO/.test(l)&&!/CAJA|LATERAL/.test(l),lado:l=>/2096|2\.096|DELANTER/.test(l),hay:l=>/2096|2\.096|2232|2\.232|DELANTER|TRASER/.test(l)},
  {pt:/^Lámina cuerpo trasero/,fam:l=>/L[AÁ]MINA/.test(l)&&/CUERPO/.test(l)&&!/CAJA|LATERAL/.test(l),lado:l=>/2232|2\.232|TRASER/.test(l),hay:l=>/2096|2\.096|2232|2\.232|DELANTER|TRASER/.test(l)},
- {pt:/^Lámina sección cónica/,fam:l=>/C[OÓ]NIC|\bCONO\b/.test(l)||(/L[AÁ]MINA/.test(l)&&/TRANSICI/.test(l))},
+ {pt:/^Lámina sección cónica/,fam:l=>/C[OÓ]NIC|\bCONO\b/.test(l)||(/L[AÁ]MINA|ANILLO/.test(l)&&/TRANSICI/.test(l))},
  {pt:/^Tapa frontal/,fam:l=>/\bTAPA\b/.test(l)&&!/DIVISI|INTERCAMB|MANHOLE|CAJA|V[AÁ]LVULA/.test(l),lado:l=>/DELANTER|FRONTAL/.test(l),hay:l=>/DELANTER|FRONTAL|TRASER|POSTERIOR/.test(l)},
  {pt:/^Tapa posterior/,fam:l=>/\bTAPA\b/.test(l)&&!/DIVISI|INTERCAMB|MANHOLE|CAJA|V[AÁ]LVULA/.test(l),lado:l=>/TRASER|POSTERIOR/.test(l),hay:l=>/DELANTER|FRONTAL|TRASER|POSTERIOR/.test(l)},
- {pt:/^Anillo cuerpo delantero/,fam:l=>/ANILLO/.test(l),lado:l=>/DELANTER|2190|2\.190/.test(l),hay:l=>/DELANTER|TRASER|2190|2\.190|2326|2\.326/.test(l)},
- {pt:/^Anillo cuerpo trasero/,fam:l=>/ANILLO/.test(l),lado:l=>/TRASER|2326|2\.326/.test(l),hay:l=>/DELANTER|TRASER|2190|2\.190|2326|2\.326/.test(l)},
+ {pt:/^Anillo cuerpo delantero/,fam:l=>/ANILLO/.test(l)&&!/TRANSICI/.test(l),lado:l=>/DELANTER|2190|2\.190/.test(l),hay:l=>/DELANTER|TRASER|2190|2\.190|2326|2\.326/.test(l)},
+ {pt:/^Anillo cuerpo trasero/,fam:l=>/ANILLO/.test(l)&&!/TRANSICI/.test(l),lado:l=>/TRASER|2326|2\.326/.test(l),hay:l=>/DELANTER|TRASER|2190|2\.190|2326|2\.326/.test(l)},
  {pt:/^Tapa división/,fam:l=>/DIVISI/.test(l)},
  {pt:/^Rompeolas cuerpo delantero/,fam:l=>/ROMPEOLA/.test(l),lado:l=>/DELANTER/.test(l),hay:l=>/DELANTER|TRASER/.test(l)},
  {pt:/^Rompeolas cuerpo trasero/,fam:l=>/ROMPEOLA/.test(l),lado:l=>/TRASER/.test(l),hay:l=>/DELANTER|TRASER/.test(l)},
