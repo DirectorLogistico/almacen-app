@@ -1023,7 +1023,7 @@ const icon=(n,s=20)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24
 'use strict';
 /* ================= Núcleo ================= */
 const BLANCO=!!SEED.blank;
-const VERSION='4.25.3 · bloque 6';
+const VERSION='4.25.6 · bloque 6';
 const SKEY=BLANCO?'latamks_alm_blanco_v1':'latamks_alm_maqueta_v22',UKEY=BLANCO?'latamks_alm_ui_blanco':'latamks_alm_ui_v2';
 const hoyReal=()=>{const t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
 let HOY=BLANCO?hoyReal():SEED.hoy;
@@ -5981,7 +5981,9 @@ function recPdf(r){const {jsPDF}=window.jspdf;const d=new jsPDF({unit:'mm',forma
  // Encabezado
  d.setDrawColor(...azul);d.setLineWidth(.4);d.rect(X,y,AW,24);let tx=X+3;
  if(S.cfg&&S.cfg.logo){try{const f=/image\/png/.test(S.cfg.logo)?'PNG':'JPEG';d.addImage(S.cfg.logo,f,X+2,y+3,30,18,undefined,'FAST');tx=X+35}catch(e){}}
- d.line(W-X-52,y,W-X-52,y+24);d.setTextColor(20);d.setFont('helvetica','bold');d.setFontSize(11.5);d.text('FORMATO DE VERIFICACIÓN Y RECIBO DE MERCANCÍA',tx+(W-X-52-tx)/2,y+8,{align:'center'});
+ d.line(W-X-52,y,W-X-52,y+24);d.setTextColor(20);d.setFont('helvetica','bold');
+ {/* v4.25.4: el título se ajusta al recuadro (antes «MERCANCÍA» se salía) */const T='FORMATO DE VERIFICACIÓN Y RECIBO DE MERCANCÍA',anch=(W-X-52-tx)-4;let fs=11.5;d.setFontSize(fs);while(fs>9&&d.getTextWidth(T)>anch){fs-=.25;d.setFontSize(fs)}
+  if(d.getTextWidth(T)<=anch)d.text(T,tx+(W-X-52-tx)/2,y+8,{align:'center'});else{d.setFontSize(10.5);d.text(['FORMATO DE VERIFICACIÓN Y','RECIBO DE MERCANCÍA'],tx+(W-X-52-tx)/2,y+5.6,{align:'center',lineHeightFactor:1.05})}}
  d.setFont('helvetica','normal');d.setFontSize(8.5);d.text('Reporte de sobrantes, faltantes y material dañado o no conforme',tx+(W-X-52-tx)/2,y+13.5,{align:'center'});
  d.setFontSize(7.5);d.setTextColor(...gris);d.text('LATAMKS S.A.S. · NIT 901.570.202-4 · Zona Franca La Cayena, Barranquilla',tx+(W-X-52-tx)/2,y+18.5,{align:'center'});
  d.setTextColor(20);d.setFontSize(8);[['Código:','FR-ALM-001'],['Versión:','01'],['Área:','Almacén'],['Consecutivo N.º:',r.id]].forEach((l,i)=>{d.setFont('helvetica','bold');d.text(l[0],W-X-50,y+5.5+i*5);d.setFont('helvetica','normal');d.text(String(l[1]),W-X-24,y+5.5+i*5)});
@@ -6003,7 +6005,7 @@ function recPdf(r){const {jsPDF}=window.jspdf;const d=new jsPDF({unit:'mm',forma
  tabla(['#','Código','Descripción','Cant. faltante','Factura afectada','Decisión de gerencia'],(r.faltantes||[]).map((x,i)=>[i+1,x.cod||'',x.desc||'',fmtQ(x.q),x.factura||'','[  ] Reclamar envío\n[  ] Nota crédito\n[  ] Otra: ________']),{0:{cellWidth:7},3:{halign:'right',cellWidth:18},5:{cellWidth:36}});
  sec(4,'MATERIAL DAÑADO O NO CONFORME');
  tabla(['#','Código','Descripción','Cantidad','Tipo de daño','¿Se tomó foto?'],(r.danos||[]).map((x,i)=>[i+1,x.cod||'',x.desc||'',fmtQ(x.q),x.tipo||'',x.foto?ck(x.foto,'Sí')+' '+ck(x.foto,'No'):'[  ] Sí [  ] No']),{0:{cellWidth:7},3:{halign:'right',cellWidth:18},5:{cellWidth:28}});
- sec(5,'RESULTADO Y ENVÍO A GERENCIA');d.setFontSize(8.6);
+ sec(5,'RESULTADO Y ENVÍO A GERENCIA');y+=3.5;d.setFontSize(8.6);
  d.text(ck(r.resultado,'Conforme').replace('Conforme','TODO LLEGÓ CONFORME (sin sobrantes, faltantes ni daños)'),X,y);y+=5.5;
  d.text(ck(r.resultado,'Con diferencias').replace('Con diferencias','CON DIFERENCIAS')+'  -  Enviado por correo a gerencia el '+(r.enviado_en?String(r.enviado_en).slice(0,16).replace('T',' a las '):'____/____/______ a las ____:____')+' por '+(r.enviado_por||'______________________'),X,y);y+=6;
  d.setFont('helvetica','bold');d.text('Observaciones generales:',X,y);d.setFont('helvetica','normal');y+=4.5;const ob=d.splitTextToSize(r.observaciones||' ',AW);d.rect(X,y-3.5,AW,Math.max(12,ob.length*4+4));d.text(ob,X+2,y+.5);y+=Math.max(12,ob.length*4+4)+4;
@@ -8243,6 +8245,71 @@ const T3_PITCH_MIN=-1.45,T3_PITCH_MAX=1.45;
    (solo toca el sombreador del visor 3D, reconocido por su línea de iluminación). */
 [window.WebGLRenderingContext,window.WebGL2RenderingContext].forEach(C=>{if(!C||C.prototype.__t3abajo)return;const _ss=C.prototype.shaderSource;C.prototype.__t3abajo=true;
  C.prototype.shaderSource=function(s,src){const k='float hemi=0.30+0.14*(N.y*0.5+0.5);';if(typeof src==='string'&&src.includes(k))src=src.replace(k,k+'d+=max(-N.y,0.0)*0.38;');return _ss.call(this,s,src)}});
+
+
+/* =====================================================================
+   v4.25.5 · Proyectos › cada tanque › «Lo que falta para terminar» con SALDOS.
+   Para cada línea del BOM que falta entregar muestra:
+     · cuánto falta (BOM − entregado),
+     · cuánto ya está pedido en solicitudes abiertas (pendiente de entregar),
+     · el saldo disponible en almacén (sin cuarentena),
+   y la razón por la que falta:
+     · «Pedida · por entregar»            → Producción ya la pidió (falta que almacén entregue)
+     · «Hay saldo · sin pedir»            → hay existencia: Producción no la ha pedido
+     · «Saldo parcial · comprar N»        → hay algo pero no alcanza
+     · «Sin saldo · comprar»              → no hay existencia
+     · piezas CL: «Hay piezas cortadas» o «Falta cortar».
+   Muestra todas las líneas pendientes (antes solo 7), con filtro rápido.
+   Solo lee datos: no hay SQL nuevo.
+   ===================================================================== */
+function fsDatos(p){const a=avance(p);if(!a)return null;
+ const R=p.bom.filter(l=>(l._ent||0)<l.q-1e-9).map(l=>{const m=M(l.cod);const f=l.q-(l._ent||0);const ped=Math.min(f,typeof pendSol==='function'?pendSol(p.id,l.cod):0);const sp=f-ped;const sal=disp(m);let k,t;
+  if(sp<=1e-9){k=sal>=ped-1e-9?'ped':'pedss';t=k==='ped'?'Pedida · por entregar':'Pedida · sin saldo'}
+  else if(m.cl){k=sal>=f-1e-9?'sp':'cl';t=k==='sp'?'Hay piezas cortadas · sin pedir':'Falta cortar'}
+  else if(sal>=f-1e-9){k='sp';t='Hay saldo · sin pedir'}
+  else if(sal>0){k='par';t='Saldo parcial · comprar '+qf(f-sal)}
+  else{k='ss';t='Sin saldo · comprar'}
+  return{l,m,f,ped,sp,sal,k,t}});
+ const ord={ss:0,par:1,cl:2,pedss:3,sp:4,ped:5};R.sort((x,y)=>ord[x.k]-ord[y.k]||String(x.l.cod).localeCompare(y.l.cod));return R}
+function fsCard(p){const R=fsDatos(p);if(!R)return`<div class="card c5"><div class="ch"><div><h3>Lo que falta para terminar</h3><p>Sin BOM</p></div></div></div>`;
+ const n=k=>R.filter(x=>k.includes(x.k)).length;const nSin=n(['ss','par','cl']),nSp=n(['sp']),nPed=n(['ped','pedss']);
+ const f=U.f.fsK||'';const L=f==='sin'?R.filter(x=>['ss','par','cl','pedss'].includes(x.k)):f==='sp'?R.filter(x=>x.k==='sp'):f==='ped'?R.filter(x=>['ped','pedss'].includes(x.k)):R;
+ const cls={ss:'er',par:'wa',cl:'n',pedss:'er',sp:'wa',ped:'ok'};
+ regT('faltsaldo','Lo que falta para terminar · '+p.id,['Código','Descripción','Falta','Unidad','Pedida (solicitudes abiertas)','Sin pedir','Saldo en almacén','Situación'],R.map(x=>[x.l.cod,x.l.desc||x.m.desc,+x.f.toFixed(3),x.m.um,+x.ped.toFixed(3),+x.sp.toFixed(3),+x.sal.toFixed(3),x.t]),`${p.op||''} · ${p.desc||''}`);
+ return`<div class="card c5"><div class="ch"><div><h3>Lo que falta para terminar</h3><p>${R.length} líneas pendientes · <b style="color:var(--er)">${nSin}</b> sin saldo · <b style="color:var(--wa)">${nSp}</b> con saldo sin pedir · <b style="color:var(--ok)">${nPed}</b> pedidas</p></div><div class="acts">${xbtns('faltsaldo')}</div></div>
+ ${R.length?`<div class="fbar">${seg('fsK',[['','Todas ('+R.length+')'],['sin','Sin saldo ('+(nSin+n(['pedss']))+')'],['sp','Sin pedir ('+nSp+')'],['ped','Pedidas ('+nPed+')']],f)}</div>
+ <ul class="falt" style="max-height:420px;overflow:auto">${L.map(x=>`<li><div><b>${esc(x.l.desc||x.m.desc)}</b><span>${esc(x.l.cod)} · faltan <b>${qf(x.f)}</b> ${esc(x.m.um)}${x.ped>0?` · pedida${x.ped<x.f?'s '+qf(x.ped):''}`:''} · saldo <b>${qf(x.sal)}</b> ${esc(x.m.um)}</span></div><span class="bd ${cls[x.k]}">${esc(x.t)}</span></li>`).join('')||'<li><div><span>Ninguna línea en este filtro.</span></div></li>'}</ul>`:'<p class="sub">Todo el BOM está entregado.</p>'}</div>`}
+{const _pd=proyDet;proyDet=function(p){let h=_pd.apply(this,arguments);try{const ini='<div class="card c5"><div class="ch"><div><h3>Lo que falta para terminar</h3>';const i=h.indexOf(ini);if(i<0)return h;
+  let d=0,j=i;const re=/<div\b|<\/div>/g;re.lastIndex=i;let m;while((m=re.exec(h))){d+=m[0]==='</div>'?-1:1;if(d===0){j=m.index+6;break}}
+  if(j>i)h=h.slice(0,i)+fsCard(p)+h.slice(j)}catch(e){console.error(e)}return h}}
+/* =====================================================================
+   v4.25.6 · Láminas también en UNIDADES (hojas).
+   Peso de una lámina = ancho (m) × largo (m) × espesor (mm) × 7,93 (inox 304),
+   con la medida estándar de compra según el espesor (tabla de Juan Carlos,
+   norma ASTM A240): 3,6 mm y 4,5 mm → 2 × 7 m; 6 mm → 1,2 × 7 m.
+   Unidades = kg de lámina nueva (sin retal ni cuarentena) ÷ peso de una lámina.
+   Se ve en Materiales (columna Existencia, filas de AL001) y en Láminas y corte
+   (recuadro «Lámina nueva y retal», columna «Láminas (unidades)»).
+   Un espesor que no esté en la tabla muestra «sin medida». Sin SQL.
+   ===================================================================== */
+const LAM_MED={'3.6':{a:2,l:7},'4.5':{a:2,l:7},'6':{a:1.2,l:7}};
+function lamHoja(m){if(!m||!/L[AÁ]MINA/i.test(m.desc||'')||!/^kg$/i.test(m.um||'')||/^CL/i.test(m.cod||''))return null;
+ const x=String(m.desc).toUpperCase().match(/(\d+(?:[.,]\d+)?)\s*(?:MM)?\s*$/)||String(m.desc).toUpperCase().match(/(\d+(?:[.,]\d+)?)\s*MM/);
+ const e=x?parseFloat(x[1].replace(',','.')):null;if(!e||e>30)return{e:null};const md=LAM_MED[String(e)];if(!md)return{e};return{e,a:md.a,l:md.l,kg:md.a*md.l*e*7.93}}
+function lamNueva(m){const ex=libreAL(m);const rt=Math.min(typeof retalDisp==='function'?retalDisp(m.cod):0,ex);return Math.max(0,ex-rt)}
+function lamUndTxt(m,kg){const h=lamHoja(m);if(!h)return'';if(!h.kg)return`<div class="sub">sin medida para calcular láminas</div>`;
+ const u=kg/h.kg;return`<div class="sub" title="Peso de una lámina ${nf1.format(h.a)} × ${nf1.format(h.l)} m × ${String(h.e).replace('.',',')} mm × 7,93 = ${nf1.format(h.kg)} kg">≈ <b>${nf1.format(u)}</b> láminas (${nf0.format(Math.floor(u+0.01))} enteras) · ${String(h.a).replace('.',',')} × ${h.l} m</div>`}
+/* Materiales: debajo de la existencia de AL001, las láminas nuevas en unidades */
+{const _v=VIEWS.mat;VIEWS.mat=function(){let h=_v.apply(this,arguments);try{
+ h=h.replace(/(<tr class="clk" data-act="openM" data-v="([^"]+)">[\s\S]*?<td data-l="Bodega" class="sub">(\w+) · [\s\S]*?<td class="num" data-l="Existencia">)([^<]*)(<\/td>)/g,(all,a,cod,b,txt,c)=>{
+  const m=M(cod.replace(/&amp;/g,'&'));if(!m||b!=='AL001'||!lamHoja(m))return all;return a+txt+lamUndTxt(m,lamNueva(m))+c})}catch(e){console.error(e)}return h}}
+/* Láminas y corte: columna de unidades en «Lámina nueva y retal» */
+{const _r=retalCard;retalCard=function(){let h=_r.apply(this,arguments);try{
+ h=h.replace('<th class="r">Lámina nueva</th>','<th class="r">Lámina nueva</th><th class="r">Láminas (unidades)</th>');
+ h=h.replace(/<tr><td class="nm"><b>([^<]+)<\/b>([\s\S]*?<td class="num" data-l="Lámina nueva">[\s\S]*?<\/td>)/g,(all,cod,rest)=>{const m=M(cod.replace(/&amp;/g,'&'));const h2=lamHoja(m);
+  const cel=!h2?'<span class="sub">—</span>':!h2.kg?'<span class="sub">sin medida</span>':`<b>${nf1.format(lamNueva(m)/h2.kg)}</b><div class="sub">${String(h2.a).replace('.',',')} × ${h2.l} m · ${nf1.format(h2.kg)} kg c/u</div>`;
+  return`<tr><td class="nm"><b>${cod}</b>${rest}<td class="num" data-l="Láminas (unidades)">${cel}</td>`});
+ h=h.replace(/(<tfoot><tr><td class="ttl">Total<\/td>(?:<td class="num">[\s\S]*?<\/td>){3})/,'$1<td></td>')}catch(e){console.error(e)}return h}}
 
 </script>
 </body>
