@@ -1023,7 +1023,7 @@ const icon=(n,s=20)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24
 'use strict';
 /* ================= Núcleo ================= */
 const BLANCO=!!SEED.blank;
-const VERSION='4.25.6 · bloque 6';
+const VERSION='4.25.7 · bloque 6';
 const SKEY=BLANCO?'latamks_alm_blanco_v1':'latamks_alm_maqueta_v22',UKEY=BLANCO?'latamks_alm_ui_blanco':'latamks_alm_ui_v2';
 const hoyReal=()=>{const t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
 let HOY=BLANCO?hoyReal():SEED.hoy;
@@ -8310,6 +8310,47 @@ function lamUndTxt(m,kg){const h=lamHoja(m);if(!h)return'';if(!h.kg)return`<div 
   const cel=!h2?'<span class="sub">—</span>':!h2.kg?'<span class="sub">sin medida</span>':`<b>${nf1.format(lamNueva(m)/h2.kg)}</b><div class="sub">${String(h2.a).replace('.',',')} × ${h2.l} m · ${nf1.format(h2.kg)} kg c/u</div>`;
   return`<tr><td class="nm"><b>${cod}</b>${rest}<td class="num" data-l="Láminas (unidades)">${cel}</td>`});
  h=h.replace(/(<tfoot><tr><td class="ttl">Total<\/td>(?:<td class="num">[\s\S]*?<\/td>){3})/,'$1<td></td>')}catch(e){console.error(e)}return h}}
+/* =====================================================================
+   v4.25.7 · «Lo que falta para terminar» más limpio (diseño aprobado por
+   Juan Carlos el 14 dic): tabla con columnas fijas Material · Falta · Pedido ·
+   Saldo · Situación, descripción en una línea (completa al pasar el mouse) y
+   código debajo; saldo en rojo si es 0 y en ámbar si no alcanza; etiquetas
+   cortas; arriba tres recuadros de resumen que filtran la tabla (tocar otra vez
+   = ver todo). Usa los mismos datos de fsDatos (v4.25.5). Sin SQL.
+   ===================================================================== */
+(function(){if(document.getElementById('fs2css'))return;const st=document.createElement('style');st.id='fs2css';st.textContent=`
+.fs2k{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0 12px}
+.fs2k button{all:unset;box-sizing:border-box;cursor:pointer;border:1px solid var(--bd);border-radius:12px;padding:10px 12px;text-align:left;background:var(--card,transparent)}
+.fs2k button.on{border-color:var(--pri,#1b2754);box-shadow:inset 0 0 0 1px var(--pri,#1b2754)}
+.fs2k .n{display:block;font-size:22px;font-weight:700;line-height:1}
+.fs2k .l{display:block;font-size:11.5px;color:var(--tx2);margin-top:5px;line-height:1.3}
+.fs2k .er .n{color:var(--er)}.fs2k .wa .n{color:var(--wa)}.fs2k .ok .n{color:var(--ok)}
+.fs2t{width:100%;border-collapse:collapse;font-size:12.5px}
+.fs2t th{font-size:10.5px;font-weight:600;color:var(--tx3);text-transform:uppercase;letter-spacing:.04em;text-align:right;padding:0 6px 8px;border-bottom:1px solid var(--bd);position:sticky;top:0;background:var(--card,#fff)}
+.fs2t th:first-child,.fs2t td:first-child{text-align:left;padding-left:0}
+.fs2t th:last-child,.fs2t td:last-child{padding-right:0}
+.fs2t td{padding:9px 6px;border-bottom:1px solid var(--bd);vertical-align:middle;text-align:right;white-space:nowrap}
+.fs2t tr:last-child td{border-bottom:0}
+.fs2t .ds{font-weight:600;max-width:230px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fs2t .cd{font-size:11px;color:var(--tx3);margin-top:2px;font-family:ui-monospace,Menlo,monospace}
+.fs2t .q{font-weight:700;font-variant-numeric:tabular-nums}.fs2t .u{font-size:10.5px;color:var(--tx3);font-weight:500}
+.fs2t .z{color:var(--tx3);opacity:.6}
+.fs2p{display:inline-block;font-size:11px;font-weight:600;padding:4px 9px;border-radius:999px;white-space:nowrap}
+.fs2p.er{background:rgba(210,60,60,.12);color:var(--er)}.fs2p.wa{background:rgba(201,134,10,.14);color:var(--wa)}
+.fs2p.ok{background:rgba(31,157,107,.13);color:var(--ok)}.fs2p.n{background:rgba(91,107,140,.12);color:var(--tx2)}`;document.head.appendChild(st)})();
+fsCard=function(p){const R=fsDatos(p);if(!R)return`<div class="card c5"><div class="ch"><div><h3>Lo que falta para terminar</h3><p>Sin BOM</p></div></div></div>`;
+ const lab=x=>({ss:'Sin saldo · comprar',par:'Comprar '+qf(x.f-x.sal),cl:'Falta cortar',pedss:'Pedida · sin saldo',sp:x.m.cl?'Sin pedir · hay piezas':'Sin pedir · hay saldo',ped:'Pedida · por entregar'})[x.k];
+ const cls={ss:'er',par:'wa',cl:'n',pedss:'er',sp:'wa',ped:'ok'};
+ const G={sin:['ss','par','cl','pedss'],sp:['sp'],ped:['ped']};const cnt=g=>R.filter(x=>G[g].includes(x.k)).length;
+ const f=G[U.f.fsK]?U.f.fsK:'';const L=f?R.filter(x=>G[f].includes(x.k)):R;
+ regT('faltsaldo','Lo que falta para terminar · '+p.id,['Código','Descripción','Falta','Unidad','Pedido (solicitudes abiertas)','Saldo en almacén','Situación'],R.map(x=>[x.l.cod,x.l.desc||x.m.desc,+x.f.toFixed(3),x.m.um,+x.ped.toFixed(3),+x.sal.toFixed(3),lab(x)]),`${p.op||''} · ${p.desc||''}`);
+ const kb=(g,c,t)=>`<button class="${f===g?'on':''}" data-act="seg" data-k="fsK" data-v="${f===g?'':g}"><span class="${c}"><span class="n">${cnt(g)}</span></span><span class="l">${t}</span></button>`;
+ const num=(v,u,c)=>v>1e-9?`<span class="q"${c?` style="color:var(--${c})"`:''}>${qf(v)}</span> <span class="u">${esc(u)}</span>`:(c?`<span class="q" style="color:var(--${c})">0</span> <span class="u">${esc(u)}</span>`:'<span class="z">—</span>');
+ const sc=x=>x.sal<=1e-9?'er':x.sal<x.f-1e-9?'wa':'';
+ const fila=x=>{const d=x.l.desc||x.m.desc||'';return`<tr><td><div class="ds" title="${esc(d)}">${esc(d)}</div><div class="cd">${esc(x.l.cod)}</div></td><td>${num(x.f,x.m.um)}</td><td>${num(x.ped,x.m.um)}</td><td>${num(x.sal,x.m.um,sc(x))}</td><td><span class="fs2p ${cls[x.k]}">${esc(lab(x))}</span></td></tr>`};
+ return`<div class="card c5"><div class="ch"><div><h3>Lo que falta para terminar</h3><p>${R.length} ${R.length===1?'línea pendiente':'líneas pendientes'} del BOM${R.length?' · toca un recuadro para filtrar':''}</p></div><div class="acts">${xbtns('faltsaldo')}</div></div>
+ ${R.length?`<div class="fs2k">${kb('sin','er','Sin saldo · comprar o cortar')}${kb('sp','wa','Hay saldo · Producción no ha pedido')}${kb('ped','ok','Pedidas · almacén por entregar')}</div>
+ <div style="max-height:460px;overflow:auto"><table class="fs2t"><thead><tr><th>Material</th><th>Falta</th><th>Pedido</th><th>Saldo</th><th>Situación</th></tr></thead><tbody>${L.map(fila).join('')||'<tr><td colspan="5" class="sub" style="text-align:left">Ninguna línea en este grupo.</td></tr>'}</tbody></table></div>`:'<p class="sub">Todo el BOM está entregado.</p>'}</div>`};
 
 </script>
 </body>
