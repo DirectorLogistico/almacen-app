@@ -1023,7 +1023,7 @@ const icon=(n,s=20)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24
 'use strict';
 /* ================= Núcleo ================= */
 const BLANCO=!!SEED.blank;
-const VERSION='4.25.7 · bloque 6';
+const VERSION='4.26.1 · bloque 6';
 const SKEY=BLANCO?'latamks_alm_blanco_v1':'latamks_alm_maqueta_v22',UKEY=BLANCO?'latamks_alm_ui_blanco':'latamks_alm_ui_v2';
 const hoyReal=()=>{const t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
 let HOY=BLANCO?hoyReal():SEED.hoy;
@@ -8352,6 +8352,156 @@ fsCard=function(p){const R=fsDatos(p);if(!R)return`<div class="card c5"><div cla
  ${R.length?`<div class="fs2k">${kb('sin','er','Sin saldo · comprar o cortar')}${kb('sp','wa','Hay saldo · Producción no ha pedido')}${kb('ped','ok','Pedidas · almacén por entregar')}</div>
  <div style="max-height:460px;overflow:auto"><table class="fs2t"><thead><tr><th>Material</th><th>Falta</th><th>Pedido</th><th>Saldo</th><th>Situación</th></tr></thead><tbody>${L.map(fila).join('')||'<tr><td colspan="5" class="sub" style="text-align:left">Ninguna línea en este grupo.</td></tr>'}</tbody></table></div>`:'<p class="sub">Todo el BOM está entregado.</p>'}</div>`};
 
+/* =====================================================================
+   v4.26.0 · Etiquetas de mercancía (Entradas de almacén › «Imprimir etiquetas»
+   y Materiales › cada material › «Imprimir etiqueta»). Sin SQL.
+   · La lista se llena de dos formas: cargando la factura de Siesa en PDF
+     (ej. Romarco FRY10881: código, descripción, cantidad, proveedor) o
+     agregando materiales de la app por código o descripción.
+   · El código sale SIEMPRE con -NAL (sin importar si la factura lo trae sin
+     terminación o con LTK); la descripción de la factura sale sin «LTK» ni
+     «(PP-CE)»; la de un material agregado a mano es la de la app.
+   · Cada línea tiene «¿Cuántas etiquetas?» (por defecto lo facturado, o 1).
+   · PDF en hoja carta: 10 etiquetas de 100 × 50 mm (2 × 5) con línea punteada
+     para recortar: logo, «ALMACÉN · RECIBO DE MERCANCÍA», código, descripción,
+     proveedor (si se escribe), fecha de recibido y QR para pedir (v4.26.1:
+     reemplaza el código de barras; abre la app en «Pedir material» con ese
+     material). Descargan solo Gerencia y Auxiliar (ACT_DESCARGA).
+   ===================================================================== */
+let ETQ=null;
+const etqNal=c=>String(c||'').toUpperCase().trim().replace(/[-\s]*(NAL|LTK)$/,'')+'-NAL';
+const etqLimpia=d=>String(d||'').toUpperCase().replace(/^LTK\s+/,'').replace(/\s*LTK[\s-]*(?:[A-Z]{2}-\d+-)?\(PP-CE\)\s*$/,'').replace(/\s*\(PP-CE\)\s*$/,'').replace(/\s+LTK\s*$/,'').replace(/\s+/g,' ').trim();
+const etqNum=s=>{s=String(s||'').trim();if(/,\d{1,3}$/.test(s))s=s.replace(/\./g,'').replace(',','.');else s=s.replace(/,/g,'');const n=parseFloat(s);return isNaN(n)?0:n};
+const etqFd=iso=>{const p=String(iso||'').split('-');return p.length===3?`${p[2]}/${p[1]}/${p[0]}`:String(iso||'')};
+function etqNuevo(){ETQ={prov:'',fecha:HOY,doc:'',items:[]}}
+const etqMat=c=>{const k=String(c||'').toUpperCase().trim();const b=k.replace(/-NAL$/,'');return S.mats.find(x=>{const u=String(x.cod).toUpperCase();return u===k||u===b||u===b+'-NAL'})||null};
+function etqAddCod(cod,n){const m=etqMat(cod);if(!m){toast('No encontré ese material en la app.','wa');return false}
+ const c=etqNal(m.cod);const ya=ETQ.items.find(x=>x.cod===c);if(ya){ya.n+=n||1;return true}
+ ETQ.items.push({cod:c,desc:String(m.desc||'').toUpperCase(),fac:null,n:n||1,app:true});return true}
+/* --------- lectura de la factura (PDF de Siesa) --------- */
+function etqParse(pages){const lineas=[];
+ pages.forEach(pg=>{const its=pg.items.filter(i=>String(i.str).trim()!=='').map(i=>({s:String(i.str),x:i.x,y:i.y,h:i.h||8}));its.sort((a,b)=>b.y-a.y||a.x-b.x);
+  const L=[];its.forEach(i=>{const l=L.find(r=>Math.abs(r.y-i.y)<=Math.max(2.5,i.h*.45));if(l)l.it.push(i);else L.push({y:i.y,it:[i]})});
+  L.forEach(l=>{l.it.sort((a,b)=>a.x-b.x);lineas.push(l.it.map(i=>i.s).join(' ').replace(/\s+/g,' ').trim())})});
+ const RX=/^([A-Z]{1,4}-\d{4,10}(?:-(?:NAL|LTK))?)\s+(.+?)\s+(\d{1,3}(?:\.\d{3})*(?:,\d+)?|\d+(?:[.,]\d+)?)\s+(UND|UN|UNID|KG|KGS|M|MT|MTS|GL|GAL|PAR|ROLLO|L|LT|CIL)\b/i;
+ const items=[];lineas.forEach(t=>{const m=t.match(RX);if(m)items.push({cod:etqNal(m[1]),desc:etqLimpia(m[2]),fac:etqNum(m[3]),um:m[4].toUpperCase()})});
+ const todo=lineas.join('\n');
+ const prov=(todo.match(/^([A-ZÁÉÍÓÚÑ0-9&.,' ]{3,60}?\bS\.?\s?A\.?(?:\s?S\.?)?)\s*$/m)||[])[1];
+ const provOk=prov&&!/LATAMKS/i.test(prov)?prov.trim():((todo.match(/\b(?!LATAMKS)([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ0-9&. ]{2,50}\bS\.A\.S\.?)/)||[])[1]||'');
+ const num=(todo.match(/\b([A-Z]{2,4}\d{4,})\b/)||[])[1]||'';
+ return{items,prov:provOk.replace(/\s+/g,' ').trim(),doc:num}}
+async function etqLeer(f){if(!f)return;toast('Leyendo la factura…');
+ try{if(f.size>15*1024*1024)throw new Error('El PDF pesa más de 15 MB');const lib=await tcPdfJs();const pdf=await lib.getDocument({data:await f.arrayBuffer()}).promise;const pages=[];
+  for(let n=1;n<=pdf.numPages;n++){const pg=await pdf.getPage(n);const vp=pg.getViewport({scale:1});const tc=await pg.getTextContent();
+   pages.push({w:vp.width,h:vp.height,items:tc.items.filter(i=>i&&i.str!=null).map(i=>({str:i.str,x:i.transform[4],y:i.transform[5],h:i.height||Math.abs(i.transform[3])||8}))})}
+  const r=etqParse(pages);if(!r.items.length){toast('No encontré productos en ese PDF. Revisa que sea la factura (con ITEM, DESCRIPCIÓN y CANT.).','er');return}
+  if(!ETQ)etqNuevo();r.items.forEach(it=>{const n=Math.max(1,Math.min(500,Math.ceil(it.fac||1)));const ya=ETQ.items.find(x=>x.cod===it.cod);if(ya){ya.fac=(ya.fac||0)+it.fac;ya.n+=n}else ETQ.items.push({cod:it.cod,desc:it.desc,fac:it.fac,um:it.um,n,app:!!etqMat(it.cod)})});
+  if(r.prov&&!ETQ.prov)ETQ.prov=r.prov;if(r.doc)ETQ.doc=r.doc;toast(`Factura ${r.doc||''}: ${r.items.length} productos.`,'ok');etqModal()}catch(e){console.error(e);toast('No se pudo leer el PDF: '+esc(e.message||e),'er')}}
+/* --------- ventana --------- */
+function etqModal(){if(!ETQ)etqNuevo();const tot=ETQ.items.reduce((a,x)=>a+(+x.n||0),0);const hojas=Math.ceil(tot/10);
+ const ops=S.mats.filter(m=>m.activo!==false&&!m.cl).slice(0,3000).map(m=>`<option value="${esc(m.cod)} — ${esc(m.desc)}"></option>`).join('');
+ modal(mh('Imprimir etiquetas','Hoja carta · 10 etiquetas de 100 × 50 mm por hoja · el código sale siempre con -NAL')+`
+ <div class="two"><div class="fld"><label for="etqProv">Proveedor (opcional)</label><input class="inp" id="etqProv" value="${esc(ETQ.prov)}" placeholder="Ej.: ROMARCO S.A.S."></div>
+ <div class="fld"><label for="etqFecha">Fecha de recibido</label><input class="inp" id="etqFecha" type="date" value="${esc(ETQ.fecha)}"></div></div>
+ <div class="two" style="align-items:end"><div class="fld"><label for="etqFile">Cargar factura de Siesa (PDF)</label><input class="inp" id="etqFile" type="file" accept="application/pdf,.pdf"></div>
+ <div class="fld"><label for="etqBus">O agregar un material de la app</label><div style="display:flex;gap:6px"><input class="inp" id="etqBus" list="etqL" placeholder="Código o descripción"><datalist id="etqL">${ops}</datalist><button class="btn ghost" data-act="etqAdd">${icon('plus',16)}Agregar</button></div></div></div>
+ ${ETQ.doc?`<p class="sub" style="margin:2px 0 8px">Factura ${esc(ETQ.doc)}</p>`:''}
+ ${ETQ.items.length?`<div class="tw" style="max-height:340px;overflow:auto"><table class="t"><thead><tr><th>Código en la etiqueta</th><th>Descripción</th><th class="r">Facturado</th><th class="r">¿Cuántas etiquetas?</th><th></th></tr></thead><tbody>${ETQ.items.map((x,i)=>`<tr><td><b>${esc(x.cod)}</b>${x.app?'':'<div class="sub" style="color:var(--wa)">no está en la app</div>'}</td><td>${esc(x.desc)}</td><td class="num">${x.fac!=null?qf(x.fac)+' '+esc((x.um||'').toLowerCase()):'—'}</td><td class="num"><input class="inp etqN" data-i="${i}" type="number" min="0" max="500" step="1" value="${x.n}" style="width:90px;text-align:right"></td><td><button class="ib" data-act="etqDel" data-v="${i}" aria-label="Quitar">${icon('x',14)}</button></td></tr>`).join('')}</tbody></table></div>`:empty('Carga la factura o agrega materiales','box')}
+ <div class="mf"><span class="sub" id="etqTot" style="margin-right:auto">${tot} etiqueta(s) · ${hojas} hoja(s)</span>${ETQ.items.length?`<button class="btn ghost" data-act="etqLimpiar">Vaciar lista</button>`:''}<button class="btn ghost" data-act="closeM">Cerrar</button><button class="btn" data-act="etqPdf" ${tot?'':'disabled'}>${icon('pdf',16)}Descargar etiquetas (PDF)</button></div>`,'w');
+ const g=id=>document.getElementById(id);
+ g('etqProv').addEventListener('input',e=>{ETQ.prov=e.target.value});g('etqFecha').addEventListener('change',e=>{ETQ.fecha=e.target.value||HOY});
+ g('etqFile').addEventListener('change',e=>etqLeer(e.target.files&&e.target.files[0]));
+ g('etqBus').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ACT.etqAdd()}});
+ document.querySelectorAll('.etqN').forEach(inp=>inp.addEventListener('input',e=>{const i=+e.target.dataset.i;ETQ.items[i].n=Math.max(0,Math.min(500,Math.floor(numv(e.target.value)||0)));const t=ETQ.items.reduce((a,x)=>a+x.n,0);const s=g('etqTot');if(s)s.textContent=`${t} etiqueta(s) · ${Math.ceil(t/10)} hoja(s)`;const b=document.querySelector('[data-act="etqPdf"]');if(b)b.disabled=!t}))}
+/* --------- PDF --------- */
+const ETQ_P=['212222','222122','222221','121223','121322','131222','122213','122312','132212','221213','221312','231212','112232','122132','122231','113222','123122','123221','223211','221132','221231','213212','223112','312131','311222','321122','321221','312212','322112','322211','212123','212321','232121','111323','131123','131321','112313','132113','132311','211313','231113','231311','112133','112331','132131','113123','113321','133121','313121','211331','231131','213113','213311','213131','311123','311321','331121','312113','312311','332111','314111','221411','431111','111224','111422','121124','121421','141122','141221','112214','112412','122114','122411','142112','142211','241211','221114','413111','241112','134111','111242','121142','121241','114212','124112','124211','411212','421112','421211','212141','214121','412121','111143','111341','131141','114113','114311','411113','411311','113141','114131','311141','411131','211412','211214','211232','2331112'];
+function etqBarras(s){const v=[104];for(const ch of String(s)){const k=ch.charCodeAt(0)-32;v.push(k>=0&&k<95?k:0)}let sum=104;for(let i=1;i<v.length;i++)sum+=v[i]*i;v.push(sum%103,106);
+ const out=[];let x=0;v.forEach(k=>{const p=ETQ_P[k];for(let i=0;i<p.length;i++){const w=+p[i];if(i%2===0)out.push([x,w]);x+=w}});return{bars:out,mods:x}}
+const ETQ_URL=()=>/^https?:/.test(location.protocol)&&!/maqueta/i.test(String(typeof VERSION!=='undefined'?VERSION:''))?location.origin+location.pathname:'https://directorlogistico.github.io/almacen-app/';
+function etqQr(cod){try{if(typeof QRCode==='undefined')return null;const dv=document.createElement('div');new QRCode(dv,{text:ETQ_URL()+'#pedir='+encodeURIComponent(cod),width:300,height:300,correctLevel:QRCode.CorrectLevel.M});const c=dv.querySelector('canvas');return c?c.toDataURL('image/png'):null}catch(e){return null}}
+function etqLogoPng(){return new Promise(ok=>{try{const img=new Image();img.onload=()=>{try{const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;c.getContext('2d').drawImage(img,0,0);ok({d:c.toDataURL('image/png'),r:img.naturalWidth/img.naturalHeight})}catch(e){ok(null)}};img.onerror=()=>ok(null);img.src=logoSrc()}catch(e){ok(null)}})}
+async function etqPdfGo(){if(!ETQ)return;const lista=[];ETQ.items.forEach(x=>{for(let i=0;i<(x.n||0);i++)lista.push(x)});if(!lista.length){toast('Pon al menos una etiqueta.','wa');return}
+ if(lista.length>2000){toast('Máximo 2.000 etiquetas por archivo.','wa');return}
+ const {jsPDF}=window.jspdf;const d=new jsPDF({unit:'mm',format:'letter'});const logo=await etqLogoPng();
+ const W=100,H=50,X0=6,Y0=6.7,GX=3.9,GY=4,NAVY=[27,39,84],GR=[74,83,102];const fecha=etqFd(ETQ.fecha);const prov=String(ETQ.prov||'').trim().toUpperCase();
+ lista.forEach((e,k)=>{if(k&&k%10===0)d.addPage();const pos=k%10,cx=X0+(pos%2)*(W+GX),cy=Y0+Math.floor(pos/2)*(H+GY);
+  d.setDrawColor(138,147,166);d.setLineWidth(.25);d.setLineDashPattern([1.2,1],0);d.rect(cx,cy,W,H);d.setLineDashPattern([],0);
+  const ix=cx+3.5,iw=W-7;let y=cy+3;
+  if(logo){const lh=5.2;d.addImage(logo.d,'PNG',ix,y,Math.min(30,lh*logo.r),lh)}else{d.setFont('helvetica','bolditalic');d.setFontSize(12);d.setTextColor(20);d.text('latamks',ix,y+4.2)}
+  d.setFont('helvetica','bold');d.setFontSize(6.6);d.setTextColor(...NAVY);d.text('ALMACÉN · RECIBO DE MERCANCÍA',ix+iw,y+3.6,{align:'right'});
+  d.setDrawColor(...NAVY);d.setLineWidth(.6);d.line(ix,cy+9.6,ix+iw,cy+9.6);
+  let fs=20;d.setFont('helvetica','bold');d.setTextColor(20,23,31);d.setFontSize(fs);while(fs>11&&d.getTextWidth(e.cod)>iw-30){fs-=.5;d.setFontSize(fs)}d.text(e.cod,ix,cy+17.6);
+  d.setFontSize(10);const ds=d.splitTextToSize(e.desc||'',iw-31).slice(0,3);d.text(ds,ix,cy+22.6,{lineHeightFactor:1.15});
+  let my=cy+22.6+ds.length*4.3+0.6;d.setFontSize(7);
+  const kv=(k2,v2)=>{d.setFont('helvetica','normal');d.setTextColor(...GR);d.text(k2,ix,my);const w=d.getTextWidth(k2);d.setFont('helvetica','bold');d.setTextColor(20,23,31);d.text(v2,ix+w,my);my+=3.3};
+  if(prov)kv('Proveedor: ',prov);kv('Recibido: ',fecha);
+  const q=etqQr(e.cod);const qs=27,qx=cx+W-3.5-qs,qy=cy+12.2;if(q)d.addImage(q,'PNG',qx,qy,qs,qs);
+  d.setFont('helvetica','bold');d.setFontSize(6.2);d.setTextColor(...NAVY);d.text('ESCANEA PARA PEDIR',qx+qs/2,qy+qs+3.2,{align:'center'})});
+ const nom=('Etiquetas_'+(ETQ.doc||'materiales')+'_'+ETQ.fecha).replace(/[^\w.-]+/g,'_');d.save(nom+'.pdf');toast(`${lista.length} etiqueta(s) en ${Math.ceil(lista.length/10)} hoja(s). Imprime en hoja carta al 100 %.`,'ok')}
+/* --------- acciones --------- */
+Object.assign(ACT,{
+ etqAbrir:v=>{if(!ETQ)etqNuevo();if(v)etqAddCod(v,1);etqModal()},
+ etqAdd:()=>{const el=document.getElementById('etqBus');const t=(el&&el.value||'').trim();if(!t)return;const cod=t.split(' — ')[0].trim();
+  let m=etqMat(cod);if(!m){const q=t.toUpperCase();const c=S.mats.filter(x=>String(x.cod).toUpperCase()===q.replace(/-NAL$/,'')||String(x.cod).toUpperCase()===q||String(x.desc).toUpperCase().includes(q));if(c.length===1)m=c[0];else{toast(c.length?'Hay varios materiales con ese texto: escoge uno de la lista.':'No encontré ese material en la app.','wa');return}}
+  if(etqAddCod(m.cod,1))etqModal()},
+ etqDel:v=>{ETQ.items.splice(+v,1);etqModal()},
+ etqLimpiar:()=>{etqNuevo();etqModal()},
+ etqPdf:()=>{etqPdfGo().catch(e=>{console.error(e);toast('No se pudo armar el PDF: '+esc(e.message||e),'er')})}});
+if(typeof ACT_DESCARGA!=='undefined'&&!ACT_DESCARGA.includes('etqPdf'))ACT_DESCARGA.push('etqPdf');
+/* botón en Entradas de almacén */
+{const _v=VIEWS.ea;VIEWS.ea=function(){let h=_v.apply(this,arguments);return h.replace('<div class="fbar"><div class="sp"></div>',`<div class="fbar"><div class="sp"></div><button class="btn ghost" data-act="etqAbrir" data-v="">${icon('pdf',16)}Imprimir etiquetas</button>`)}}
+/* botón en la ventana de cada material */
+{const _o=ACT.openM;ACT.openM=function(v){const r=_o.apply(this,arguments);try{const m=etqMat(v);const f=[...document.querySelectorAll('#modal .mf')].pop();if(m&&f&&!m.cl&&!f.querySelector('[data-act="etqAbrir"]'))f.insertAdjacentHTML('afterbegin',`<button class="btn ghost" data-act="etqAbrir" data-v="${esc(m.cod)}">${icon('pdf',16)}Imprimir etiqueta</button>`)}catch(e){console.error(e)}return r}}
+/* =====================================================================
+   v4.26.1 · Pedir material escaneando el QR de la etiqueta.
+   El QR abre https://…/almacen-app/#pedir=CODIGO-NAL. Con la sesión de la app
+   abierta en el celular (liderpcc o Gerencia), se abre «Pedir material» con
+   ese material ya escogido: tanque, cantidad (con el tope del BOM a la vista)
+   y Enviar. Solo los LÍDERES de producción (ficha de técnico marcada líder;
+   código + iniciales, recordados en ese celular). Crea la solicitud pendiente
+   con la misma función de siempre (alm_sol_crear, con tope del BOM y ventana
+   de pedidos); el material sale del inventario cuando el Auxiliar «Entrega».
+   El QR no lleva ninguna clave. Sin SQL.
+   ===================================================================== */
+let PQR=null;
+(function(){try{const m=/^#pedir=(.+)$/i.exec(location.hash||'');if(m){PQR={cod:decodeURIComponent(m[1]).toUpperCase().trim(),proy:'',q:1};history.replaceState(null,'',location.pathname+location.search)}}catch(e){}})();
+const pqrLs={get:()=>{try{return JSON.parse(localStorage.getItem('alm_pqr_lider')||'null')}catch(e){return null}},set:v=>{try{localStorage.setItem('alm_pqr_lider',JSON.stringify(v))}catch(e){}}};
+function pqrMat(c){return typeof etqMat==='function'?etqMat(c):S.mats.find(x=>String(x.cod).toUpperCase()===c)}
+function pqrLider(){const g=pqrLs.get();if(!g)return null;const t=S.tecs.find(t=>t.cod===g.cod&&String(t.ini).toUpperCase()===g.ini&&t.activo&&t.lider);return t||null}
+function pqrProys(m){const L=S.proys.filter(p=>p.estado!=='Cerrado'&&!(typeof esTaller==='function'&&esTaller(p))&&otOK(p));const con=L.filter(p=>(p.bom||[]).some(l=>l.cod===m.cod));return{con,otros:L.filter(p=>!con.includes(p))}}
+function pqrTope(p,m){const l=(p.bom||[]).find(x=>x.cod===m.cod);if(!l)return null;try{avance(p)}catch(e){}const ent=l._ent||0;const pen=typeof pendSol==='function'?pendSol(p.id,m.cod):0;return{bom:l.q,ent,pen,max:Math.max(0,l.q-ent-pen),sec:l.sec}}
+function pqrModal(){if(!PQR)return;const m=pqrMat(PQR.cod);
+ if(!m){modal(mh('Pedir material')+`<p>El código <b>${esc(PQR.cod)}</b> de la etiqueta no está en la app. Avísale a almacén.</p><div class="mf"><button class="btn" data-act="pqrCerrar">Cerrar</button></div>`);return}
+ const rol=U.user&&U.user.rol;if(!['Producción','Gerencia'].includes(rol)){modal(mh('Pedir material',esc(m.cod))+`<p>Solo los <b>líderes de producción</b> piden material desde la etiqueta. Entra a la app con el usuario del líder de producción.</p><div class="mf"><button class="btn" data-act="pqrCerrar">Cerrar</button></div>`);return}
+ const lid=pqrLider();const {con,otros}=pqrProys(m);if(!PQR.proy&&con.length===1)PQR.proy=con[0].id;const p=PQR.proy?P(PQR.proy):null;const tp=p?pqrTope(p,m):null;const fv=!enVentana();
+ const opt=x=>`<option value="${esc(x.id)}" ${x.id===PQR.proy?'selected':''}>${esc(x.id)} · ${esc(x.desc||x.modelo||'')}</option>`;
+ modal(mh('Pedir material',lid?esc(lid.nombre)+' · líder de producción':'Identifícate una vez en este celular')+`
+ <div class="alrt i" style="margin-bottom:10px"><div style="min-width:0"><b>Material escogido desde la etiqueta</b></div></div>
+ <div class="card" style="padding:12px;margin-bottom:10px"><div class="sub" style="font-family:ui-monospace,Menlo,monospace">${esc(m.cod)}</div><div style="font-size:16px;font-weight:700">${esc(m.desc)}</div></div>
+ ${lid?'':`<div class="two"><div class="fld"><label for="pqCod">Código del líder</label><input class="inp big" id="pqCod" placeholder="TEC001" autocapitalize="characters"></div><div class="fld"><label for="pqIni">Iniciales</label><input class="inp big" id="pqIni" placeholder="LS" autocapitalize="characters"></div></div>`}
+ <div class="fld"><label for="pqP">¿Para qué tanque?</label><select class="sel big" id="pqP"><option value="">Escoge el tanque</option>${con.length?`<optgroup label="Tienen este material en el BOM">${con.map(opt).join('')}</optgroup>`:''}${otros.length?`<optgroup label="Otros tanques">${otros.map(opt).join('')}</optgroup>`:''}</select>
+ ${p?(tp?`<p class="sub" style="margin:6px 0 0">BOM del tanque: <b>${qf(tp.bom)} ${esc(m.um)}</b> · entregado <b>${qf(tp.ent)}</b>${tp.pen?` · ya pedido <b>${qf(tp.pen)}</b>`:''} · puedes pedir hasta <b>${qf(tp.max)}</b></p>`:`<p class="sub" style="margin:6px 0 0;color:var(--wa)">Este material no está en el BOM de ${esc(p.id)}. Si sí lo necesita, usa «El BOM tiene un error».</p>`):''}</div>
+ <div class="fld"><label for="pqQ">¿Cuántas toma?</label><div style="display:flex;gap:8px;align-items:center"><button class="btn ghost big" data-act="pqrMas" data-v="-1" aria-label="Menos">−</button><input class="inp big" id="pqQ" type="number" min="0" step="any" value="${PQR.q}" style="text-align:center;font-size:20px;font-weight:700"><button class="btn ghost big" data-act="pqrMas" data-v="1" aria-label="Más">+</button></div></div>
+ ${fv?`<div class="fld"><label for="pqFv">Está fuera de la ventana de pedidos: ¿por qué no puede esperar?</label><input class="inp big" id="pqFv" placeholder="Ej.: se necesita para armar hoy"></div>`:''}
+ <div class="mf"><button class="btn ghost" data-act="pqrCerrar">Cancelar</button><button class="btn big" data-act="pqrGo">${icon('check',18)}Enviar solicitud a almacén</button></div>
+ <p class="sub" style="margin-top:8px">Queda <b>pendiente</b>: sale del inventario cuando el Auxiliar la confirma con «Entregar».</p>`);
+ const s=document.getElementById('pqP');if(s)s.addEventListener('change',e=>{PQR.q=numv(($('#pqQ')||{value:PQR.q}).value)||1;PQR.proy=e.target.value;pqrModal()})}
+Object.assign(ACT,{
+ pqrCerrar:()=>{PQR=null;closeModal()},
+ pqrMas:v=>{const i=$('#pqQ');if(!i)return;const n=Math.max(0,(numv(i.value)||0)+(+v));i.value=n;PQR.q=n},
+ pqrGo:async(v,el)=>{const m=pqrMat(PQR.cod);if(!m)return;let lid=pqrLider();
+  if(!lid){const c=(($('#pqCod')||{}).value||'').trim().toUpperCase(),i=(($('#pqIni')||{}).value||'').trim().toUpperCase();const t=S.tecs.find(t=>t.cod===c&&String(t.ini).toUpperCase()===i&&t.activo);
+   if(!t){toast('Código o iniciales no coinciden.','er');return}if(!t.lider){toast('Solo los líderes de producción pueden pedir material.','er');return}lid=t;pqrLs.set({cod:t.cod,ini:String(t.ini).toUpperCase()})}
+  const p=P(($('#pqP')||{}).value||PQR.proy);if(!p){toast('Escoge el tanque.','er');return}
+  const q=numv(($('#pqQ')||{}).value);if(!(q>0)){toast('Escribe cuántas toma.','er');return}
+  const fv=!enVentana();const razon=fv?(($('#pqFv')||{}).value||'').trim():'';if(fv&&razon.length<6){toast('Está fuera de la ventana de pedidos: escribe por qué no puede esperar.','er');return}
+  const tp=pqrTope(p,m);
+  await sbAccion(el,'Enviando…',async()=>{const {data,error}=await SB.rpc('alm_sol_crear',{p:{proy:p.id,sec:(tp&&tp.sec)||lid.sec||'General',pide_cod:lid.cod,pide_ini:String(lid.ini).toUpperCase(),urg:fv?'Urgente':'Normal',fv,razon_fv:razon,nota:'Pedido con el QR de la etiqueta',lineas:[{cod:m.cod,q}]}});if(error)throw error;
+   PQR=null;await cargarDatos();closeModal();rerender();toast('Solicitud '+(data&&data.id||'')+' enviada. Almacén ya la ve en Solicitudes.','ok')})}});
+/* al terminar de cargar los datos (después de entrar), abrir la pantalla si vino del QR */
+{const _cd=cargarDatos;cargarDatos=async function(){const r=await _cd.apply(this,arguments);try{if(PQR&&U.user&&!document.querySelector('#modal.open'))setTimeout(pqrModal,150)}catch(e){console.error(e)}return r}}
+window.addEventListener('hashchange',()=>{const m=/^#pedir=(.+)$/i.exec(location.hash||'');if(!m)return;PQR={cod:decodeURIComponent(m[1]).toUpperCase().trim(),proy:'',q:1};history.replaceState(null,'',location.pathname+location.search);if(U.user)pqrModal()});
+{let n=0;const t=setInterval(()=>{n++;if(!PQR||n>900){clearInterval(t);return}if(U.user&&S&&S.mats&&S.mats.length&&!document.querySelector('#modal.open')){clearInterval(t);pqrModal()}},800)}
 </script>
 </body>
 </html>
