@@ -1023,7 +1023,7 @@ const icon=(n,s=20)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24
 'use strict';
 /* ================= Núcleo ================= */
 const BLANCO=!!SEED.blank;
-const VERSION='4.27.1 · bloque 6';
+const VERSION='4.27.3 · bloque 6';
 const SKEY=BLANCO?'latamks_alm_blanco_v1':'latamks_alm_maqueta_v22',UKEY=BLANCO?'latamks_alm_ui_blanco':'latamks_alm_ui_v2';
 const hoyReal=()=>{const t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
 let HOY=BLANCO?hoyReal():SEED.hoy;
@@ -8668,6 +8668,46 @@ document.addEventListener('keydown',e=>{const t=e.target;if(!t||t.id!=='solQ')re
  if(e.key==='Escape'&&t.value){e.preventDefault();ACT.sqClr();return}
  if(e.key==='Enter'){e.preventDefault();U.f.solQ=t.value;const q=t.value.trim();if(q.length<2)return;const ids=[...new Set(sqResultados(q).map(r=>r.s.id))];
   if(ids.length===1&&ACT.verSol)ACT.verSol(ids[0],t);else rerender()}});
+/* =====================================================================
+   v4.27.2 · Reemplazar BOM: muestra de una vez TODO lo que impide el cambio
+   Al subir el Excel, la vista previa revisa cada código del BOM actual que
+   ya tiene entregas o está pedido en solicitudes abiertas, igual que la base
+   (alm_bom_cubre): si en el BOM nuevo queda por debajo de lo entregado +
+   lo pedido, sale en una lista roja con lo que hay que hacer (devolución o
+   anular/cerrar la solicitud) y «Reemplazar BOM» se desactiva hasta que no
+   quede ninguno. La base sigue revisando al guardar. Solo lee.
+   ===================================================================== */
+let BRV=null;
+const brAbiertas=s=>['Pendiente','En preparación','Por aprobar','Parcial'].includes(s.estado);
+function brRevisar(pid,bom){const p=P(pid);if(!p)return[];mapBOM(bom);const ent=entregado(pid);const nuevo={};bom.forEach(l=>{nuevo[l.cod]=(nuevo[l.cod]||0)+(+l.q||0)});
+ const viejos=[...new Set(p.bom.map(l=>l.cod))];const R=[];
+ viejos.forEach(c=>{const e=Math.max(0,+(ent[c]||0));const sols=S.sols.filter(s=>s.proy===pid&&brAbiertas(s)&&s.lineas.some(l=>l.cod===c&&(+l.q||0)-(+l.ent||0)>1e-9));
+  const pe=sols.reduce((a,s)=>a+s.lineas.filter(l=>l.cod===c).reduce((x,l)=>x+Math.max(0,(+l.q||0)-(+l.ent||0)),0),0);
+  if(e+pe<=1e-6)return;const m=M(c)||{};
+  if(['Consumibles','EPP','Dotación','Herramienta'].includes(m.fam)&&!(c in nuevo))return;
+  const q=nuevo[c]||0;if(q+1e-6>=e+pe)return;
+  R.push({cod:c,desc:m.desc||'',ent:e,pe,q,min:e+pe,sols:sols.map(s=>s.id)})});
+ return R}
+function brCaja(R){const fila=r=>{const falta=r.min-r.q;const hacer=[];
+  if(r.ent>0){const dev=Math.min(r.ent,falta);hacer.push(`Devolución de <b>${qf(dev)}</b> en Material en planta${r.q>0?'':' (o agrega el código al Excel)'}`)}
+  if(r.pe>0&&(r.ent<falta||r.ent===0))hacer.push(`Anular o cerrar ${r.sols.map(id=>`<button class="btn link sm" style="padding:0" data-act="verSol" data-v="${id}">${esc(id)}</button>`).join(', ')}`);
+  return`<tr><td><b style="white-space:nowrap">${esc(r.cod)}</b><div class="sub">${esc(r.desc)}</div></td><td class="num">${qf(r.ent)}</td><td class="num">${qf(r.pe)}</td><td class="num"><b style="color:#b91c1c">${qf(r.q)}</b></td><td class="num">${qf(r.min)}</td><td style="font-size:12px">${hacer.join('<br>')||'Sube la cantidad en el Excel'}</td></tr>`};
+ return`<div id="brCaja" class="note er" style="display:block;margin-bottom:10px"><div style="display:flex;gap:8px;align-items:flex-start">${icon('warn',16)}<span><b>Todavía no se puede reemplazar: ${R.length} código${R.length===1?'':'s'} ya entregado${R.length===1?'':'s'} o pedido${R.length===1?'':'s'} queda${R.length===1?'':'n'} por debajo en el BOM nuevo.</b> Resuélvelos todos (o corrige el Excel) y vuelve a subir el archivo. Aquí están todos de una vez.</span></div>
+ <div class="tw" style="margin-top:8px;background:#fff;border-radius:8px;max-height:300px;overflow:auto"><table class="t"><thead><tr><th>Código</th><th class="r">Entregado</th><th class="r">Pedido abierto</th><th class="r">BOM nuevo</th><th class="r">Mínimo</th><th>Qué hacer</th></tr></thead><tbody>${R.map(fila).join('')}</tbody></table></div></div>`}
+function brAplicar(){const pv=$('#npPrev');const go=$('#modal [data-act="bomRepGo"]');if(!pv||!go||!BRV||!NP||!NP.bom||!NP.bom.length)return;
+ const old=$('#brCaja');if(old)old.remove();const R=brRevisar(BRV,NP.bom);NP._br=R;
+ if(R.length){pv.insertAdjacentHTML('afterbegin',brCaja(R));go.disabled=true;go.title='Primero resuelve los códigos de la lista roja'}
+ else{go.disabled=false;go.title='';pv.insertAdjacentHTML('afterbegin',`<div id="brCaja" class="note ok" style="margin-bottom:10px">${icon('check',16)}<span><b>Revisado:</b> ningún código entregado o pedido queda por debajo del BOM nuevo. Ya puedes reemplazarlo.</span></div>`)}}
+{const _pb=prevBOM;prevBOM=function(){_pb.apply(this,arguments);try{const t=($('#modal .mh h2')||$('#modal h2')||{}).textContent||'';if(BRV&&t.indexOf(BRV)>=0)brAplicar()}catch(e){console.error(e)}}}
+{const _r=ACT.bomRep;ACT.bomRep=function(v){BRV=v;return _r.apply(this,arguments)}}
+{const _g=ACT.bomRepGo;ACT.bomRepGo=async function(v,el){if(NP&&NP.bom&&NP.bom.length&&BRV===v){const R=brRevisar(v,NP.bom);if(R.length){brAplicar();toast('Faltan '+R.length+' código(s) por resolver: mira la lista roja.','er');return}}return _g.apply(this,arguments)}}
+/* =====================================================================
+   v4.27.3 · El Auxiliar de almacén también hace solicitudes de material
+   (SQL 44). Mismo flujo que Producción: «Nueva solicitud», el técnico se
+   identifica con código e iniciales; los componentes del BOM solo los pide
+   un líder y la solicitud queda pendiente hasta que se entrega.
+   ===================================================================== */
+if(PERM['Auxiliar']!=='*'&&Array.isArray(PERM['Auxiliar'])&&!PERM['Auxiliar'].includes('sol.new'))PERM['Auxiliar'].push('sol.new');
 </script>
 </body>
 </html>
