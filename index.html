@@ -1023,7 +1023,7 @@ const icon=(n,s=20)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24
 'use strict';
 /* ================= Núcleo ================= */
 const BLANCO=!!SEED.blank;
-const VERSION='4.27.0 · bloque 6';
+const VERSION='4.27.1 · bloque 6';
 const SKEY=BLANCO?'latamks_alm_blanco_v1':'latamks_alm_maqueta_v22',UKEY=BLANCO?'latamks_alm_ui_blanco':'latamks_alm_ui_v2';
 const hoyReal=()=>{const t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
 let HOY=BLANCO?hoyReal():SEED.hoy;
@@ -8614,6 +8614,60 @@ async function ocmCrear(lista,el){if(!lista.length||!OSI)return;const o=OSI;let 
 Object.assign(ACT,{
  ocmCrear:async(v,el)=>{if(el&&el.disabled||!OSI)return;const f=osiFilas().find(x=>x.k===+v);if(!f||f.m||!f.ref)return;await ocmCrear([f],el)},
  ocmTodos:async(v,el)=>{if(el&&el.disabled||!OSI)return;await ocmCrear(osiFilas().filter(f=>!f.m&&f.ref),el)}});
+/* =====================================================================
+   v4.27.1 · Buscador por material en Solicitudes
+   Casilla en la barra de arriba (entre el proyecto y Excel/PDF): se escribe
+   el código o la descripción de un material y aparece un recuadro con cada
+   solicitud donde está pedido (proyecto, sección, quién pide, pedido,
+   entregado, pendiente y estado), con «Abrir», «Editar» y «Entregar».
+   Las tarjetas de abajo se filtran a esas solicitudes. Enter con una sola
+   solicitud la abre. Respeta la pestaña y el proyecto escogidos. Solo lee.
+   ===================================================================== */
+const sqN=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const sqW=q=>sqN(q).split(/\s+/).filter(Boolean);
+function sqLineas(s,q){const w=sqW(q);if(!w.length)return[];return(s.lineas||[]).filter(l=>{const h=sqN(l.cod+' '+((M(l.cod)||{}).desc||''));return w.every(x=>h.includes(x))})}
+function sqHi(txt,q){const w=sqW(q).filter(x=>x.length>1);const s=String(txt||'');if(!w.length)return esc(s);
+ const n=sqN(s);const mk=new Array(s.length).fill(false);
+ w.forEach(x=>{let i=n.indexOf(x);while(i>=0){for(let k=i;k<i+x.length&&k<s.length;k++)mk[k]=true;i=n.indexOf(x,i+x.length)}});
+ let o='',on=false;for(let k=0;k<s.length;k++){if(mk[k]&&!on){o+='<mark style="background:#fde68a;border-radius:3px;padding:0 1px">';on=true}if(!mk[k]&&on){o+='</mark>';on=false}o+=esc(s[k])}return o+(on?'</mark>':'')}
+function sqEnTab(s){const t=U.tab.sol||'abiertas';return t==='abiertas'?(s.estado==='Pendiente'||s.estado==='En preparación'):t==='aprob'?s.estado==='Por aprobar':t==='ent'?(s.estado==='Entregada'||s.estado==='Parcial'):true}
+function sqVisibles(){let L=S.sols;try{if(U.user&&typeof MANT!=='undefined'&&U.user.rol===MANT)L=L.filter(s=>s.proy===TALLER_ID&&(!MI_TEC||s.pideCod===MI_TEC))}catch(e){}return L}
+function sqResultados(q){const fp=U.f.sP||'';const R=[];
+ sqVisibles().filter(s=>sqEnTab(s)&&(!fp||s.proy===fp)).forEach(s=>sqLineas(s,q).forEach(l=>R.push({s,l})));return R}
+const sqAbierta=s=>['Pendiente','En preparación','Por aprobar','Parcial'].includes(s.estado);
+function sqBadge(e){const c={'Pendiente':['#fef3c7','#92400e'],'En preparación':['#dbeafe','#1e40af'],'Por aprobar':['#fee2e2','#991b1b'],'Parcial':['#ede9fe','#5b21b6'],'Entregada':['#dcfce7','#166534']}[e]||['#eef0f4','#4b5563'];
+ return`<span style="display:inline-block;border-radius:20px;padding:2px 9px;font-size:11.5px;font-weight:600;background:${c[0]};color:${c[1]};white-space:nowrap">${esc(e)}</span>`}
+function sqPanel(q){const R=sqResultados(q);const ids=[...new Set(R.map(r=>r.s.id))];
+ const tab={abiertas:'Abiertas',aprob:'Por aprobar',ent:'Entregadas',todas:'Todas'}[U.tab.sol||'abiertas'];
+ if(!R.length)return`<div class="card" id="sqPanel" style="border:1px solid #f3d08a;background:#fffbeb"><div class="ch"><div><h3>${icon('search',16)} «${esc(q)}» no está en ninguna solicitud</h3><p>Se buscó en la pestaña «${tab}»${U.f.sP?' del proyecto '+esc(U.f.sP):''}. Prueba en «Todas» o con otra palabra.</p></div><div class="acts"><button class="btn ghost sm" data-act="sqClr">${icon('x',14)}Limpiar</button></div></div></div>`;
+ const ped=R.reduce((a,r)=>a+(+r.l.q||0),0),ent=R.reduce((a,r)=>a+(+r.l.ent||0),0),pen=R.filter(r=>sqAbierta(r.s)).reduce((a,r)=>a+Math.max(0,(+r.l.q||0)-(+r.l.ent||0)),0);
+ const proys=new Set(R.map(r=>r.s.proy)).size;const mats=new Set(R.map(r=>r.l.cod)).size;
+ const kp=(v,t,c)=>`<div style="flex:1;border:1px solid var(--line,#e3e7ef);border-radius:10px;padding:8px 12px"><b style="font-size:20px;${c?'color:'+c:''}">${v}</b><div class="sub">${t}</div></div>`;
+ const fila=({s,l})=>{const m=M(l.cod)||{};const p=s.proy===(typeof TALLER_ID!=='undefined'?TALLER_ID:'00000')?'TALLER':s.proy;const pe=sqAbierta(s)?Math.max(0,(+l.q||0)-(+l.ent||0)):0;
+  const ed=['Pendiente','En preparación','Por aprobar'].includes(s.estado)&&can('sol.edit');const en=['Pendiente','En preparación','Parcial'].includes(s.estado)&&can('sol.ent');
+  return`<tr><td><button class="btn link sm" style="padding:0;font-weight:700" data-act="verSol" data-v="${s.id}">${esc(s.id)}</button><div class="sub">${esc(typeof fd==='function'&&s.f?fd(s.f):(s.f||''))}</div></td>
+  <td><b>${esc(p)}</b><div class="sub">${esc(s.sec||'')}</div></td>
+  <td><b style="white-space:nowrap">${sqHi(l.cod,q)}</b><div class="sub">${sqHi(m.desc||'',q)}</div></td>
+  <td class="sub">${esc(s.pide||'')}</td><td class="num"><b>${qf(+l.q||0)}</b></td><td class="num">${qf(+l.ent||0)}</td>
+  <td class="num" style="${pe>0?'color:#b45309;font-weight:700':''}">${qf(pe)}</td><td>${sqBadge(s.estado)}</td>
+  <td style="white-space:nowrap"><button class="btn ghost sm" data-act="verSol" data-v="${s.id}">Abrir</button>${ed?` <button class="btn ghost sm" data-act="solEd" data-v="${s.id}">${icon('edit',14)}Editar</button>`:''}${en?` <button class="btn sm" data-act="entSol" data-v="${s.id}">${icon('check',14)}Entregar</button>`:''}</td></tr>`};
+ return`<div class="card" id="sqPanel" style="border:1px solid #c7d2ea"><div class="ch"><div><h3>${icon('search',16)} «${esc(q)}» está en ${ids.length} solicitud${ids.length===1?'':'es'}</h3><p>${mats} material${mats===1?'':'es'} coincide${mats===1?'':'n'} · pestaña «${tab}»${U.f.sP?' · proyecto '+esc(U.f.sP):''}${ids.length===1?' · Enter la abre':''}. Las tarjetas de abajo quedan filtradas a ${ids.length===1?'esa solicitud':'esas solicitudes'}.</p></div><div class="acts"><button class="btn ghost sm" data-act="sqClr">${icon('x',14)}Limpiar</button></div></div>
+ <div style="display:flex;gap:10px;margin:4px 0 10px;flex-wrap:wrap">${kp(qf(ped),'pedido')}${kp(qf(ent),'entregado')}${kp(qf(pen),'por entregar (abiertas)',pen>0?'#b45309':'')}${kp(proys,proys===1?'proyecto':'proyectos')}</div>
+ <div class="tw" style="max-height:420px;overflow:auto"><table class="t"><thead><tr><th>Solicitud</th><th>Proyecto · sección</th><th>Material</th><th>Pide</th><th class="r">Pedido</th><th class="r">Entregado</th><th class="r">Pendiente</th><th>Estado</th><th></th></tr></thead><tbody>${R.map(fila).join('')}</tbody></table></div></div>`}
+{const _vs=VIEWS.sol;VIEWS.sol=function(){const q=(U.f.solQ||'').trim();
+ const box=`<div style="position:relative;flex:1;min-width:240px;max-width:440px">`+
+  `<span style="position:absolute;left:11px;top:50%;transform:translateY(-50%);opacity:.55;display:flex">${icon('search',16)}</span>`+
+  `<input class="inp" id="solQ" data-f="solQ" type="search" autocomplete="off" value="${esc(U.f.solQ||'')}" placeholder="Buscar material: código o descripción" aria-label="Buscar material en las solicitudes" style="padding-left:34px;width:100%;${q?'border-color:#1D4A9E;box-shadow:0 0 0 3px rgba(29,74,158,.12)':''}"></div>`;
+ const poner=h=>{h=String(h);const k='<div class="sp"></div>';const i=h.indexOf(k);return i<0?h:h.slice(0,i)+box+h.slice(i)};
+ if(q.length<2)return poner(_vs.apply(this,arguments));
+ const all=S.sols;const hit=new Set(sqResultados(q).map(r=>r.s.id));let h;
+ S.sols=all.filter(s=>hit.has(s.id));try{h=_vs.apply(this,arguments)}finally{S.sols=all}
+ h=poner(h);const p=sqPanel(q);const i=h.indexOf('<div class="note">');return i<0?p+h:h.slice(0,i)+p+h.slice(i)}}
+Object.assign(ACT,{sqClr:()=>{U.f.solQ='';rerender();const n=document.getElementById('solQ');if(n)n.focus()}});
+document.addEventListener('keydown',e=>{const t=e.target;if(!t||t.id!=='solQ')return;
+ if(e.key==='Escape'&&t.value){e.preventDefault();ACT.sqClr();return}
+ if(e.key==='Enter'){e.preventDefault();U.f.solQ=t.value;const q=t.value.trim();if(q.length<2)return;const ids=[...new Set(sqResultados(q).map(r=>r.s.id))];
+  if(ids.length===1&&ACT.verSol)ACT.verSol(ids[0],t);else rerender()}});
 </script>
 </body>
 </html>
