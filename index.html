@@ -1023,7 +1023,7 @@ const icon=(n,s=20)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24
 'use strict';
 /* ================= Núcleo ================= */
 const BLANCO=!!SEED.blank;
-const VERSION='4.27.4 · bloque 6';
+const VERSION='4.27.6 · bloque 6';
 const SKEY=BLANCO?'latamks_alm_blanco_v1':'latamks_alm_maqueta_v22',UKEY=BLANCO?'latamks_alm_ui_blanco':'latamks_alm_ui_v2';
 const hoyReal=()=>{const t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
 let HOY=BLANCO?hoyReal():SEED.hoy;
@@ -8720,6 +8720,149 @@ const auxPideBOM=()=>!!(U&&U.user&&U.user.rol==='Auxiliar'&&U.kiosk&&!(typeof KQ
 {const _r=render;render=function(){if(auxPideBOM()&&K.tec&&!K.tec.lider)K.tec=Object.assign({},K.tec,{lider:true,_aux:true});return _r.apply(this,arguments)}}
 /* La pantalla de pedido también se abre con la sesión del Auxiliar (antes pedía entrar como líder de producción) */
 if(typeof ROL_QR!=='undefined'&&!ROL_QR.includes('Auxiliar'))ROL_QR.push('Auxiliar');
+/* =====================================================================
+   v4.27.5 · Comprobante de entrega para imprimir y firmar (diseño aprobado)
+   Botón «Imprimir para firma» en cada solicitud y en su detalle. PDF carta:
+   encabezado con logo y número de solicitud; proyecto, sección, quién pidió,
+   urgencia, fechas y estado; tabla #, código, descripción, unidad, pedido,
+   entregado (vacío si aún no se entrega, para llenarlo a mano) y «Recibido ✓»;
+   observaciones; firmas de Entrega · Almacén y Recibe · Producción (nombre,
+   cédula, firma, fecha y hora) y la frase de aceptación. Descargan Gerencia y
+   Auxiliar. Solo lee: no cambia la base.
+   ===================================================================== */
+ACT_DESCARGA.push('solImp');
+async function solImpPdf(id){const s=S.sols.find(x=>x.id===id);if(!s){toast('No encontré la solicitud.','er');return}
+ const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'mm',format:'letter'});const W=215.9,H=279.4,X=14,IW=W-2*X;
+ const AZ=[36,52,107],GR=[201,206,216],TX=[17,17,17],MU=[102,102,102];
+ const ent=s.estado==='Entregada'||s.estado==='Parcial';const p=P(s.proy);
+ const proy=(typeof esTaller==='function'&&p&&esTaller(p))||s.proy===(typeof TALLER_ID!=='undefined'?TALLER_ID:'00000')?'TALLER':s.proy+(p&&p.desc?' · '+p.desc:'');
+ const now=new Date();const imp=fd(HOY)+' · '+String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+ let logo=null;try{logo=await etqLogoPng()}catch(e){}
+ let pag=1;const pie=()=>{doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(136,136,136);doc.setDrawColor(221,221,221);doc.line(X,H-12,W-X,H-12);doc.text('Latamks Almacén · Confidencial',X,H-8);doc.text(s.id+' · página '+pag,W-X,H-8,{align:'right'})};
+ /* Encabezado */
+ const enc=()=>{doc.setDrawColor(...AZ);doc.setLineWidth(0.4);doc.roundedRect(X,12,IW,22,1.5,1.5);
+  if(logo&&logo.d){const lh=11,lw=Math.min(34,lh*(logo.r||3));try{doc.addImage(logo.d,'PNG',X+4,12+(22-lh)/2,lw,lh)}catch(e){}}
+  doc.setTextColor(...AZ);doc.setFont('helvetica','bold');doc.setFontSize(12.5);doc.text('COMPROBANTE DE ENTREGA DE MATERIAL',W/2,20.5,{align:'center'});doc.text('A PRODUCCIÓN',W/2,26,{align:'center'});
+  doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(...MU);doc.text('Almacén · Latamks S.A.S. · Zona Franca La Cayena',W/2,30.5,{align:'center'});
+  doc.setFontSize(8);doc.text('Solicitud',W-X-4,19.5,{align:'right'});doc.setFont('helvetica','bold');doc.setFontSize(14);doc.setTextColor(...AZ);doc.text(s.id,W-X-4,27,{align:'right'})};
+ enc();
+ /* Datos */
+ let y=38;const cw=IW/4;const celdas=[['Proyecto',proy],['Sección',s.sec||'—'],['Pidió',s.pide||'—'],['Urgencia',s.urg||'Normal'],
+  ['Fecha de la solicitud',fd(s.f)+(s.h?' · '+s.h:'')],['Entregado por la app',ent&&s.fent?fd(s.fent)+' · '+s.fent.slice(11,16):'— (aún no)'],['Estado',s.estado||'—'],['Impreso',imp]];
+ doc.setDrawColor(...GR);doc.setLineWidth(0.25);doc.roundedRect(X,y,IW,24,1.2,1.2);doc.line(X,y+12,X+IW,y+12);for(let k=1;k<4;k++)doc.line(X+cw*k,y,X+cw*k,y+24);
+ celdas.forEach((c,i)=>{const cx=X+cw*(i%4)+2.5,cy=y+(i<4?0:12);doc.setFont('helvetica','normal');doc.setFontSize(6.8);doc.setTextColor(...MU);doc.text(c[0].toUpperCase(),cx,cy+4);
+  doc.setFontSize(8.6);doc.setTextColor(...TX);doc.setFont('helvetica',i===0?'bold':'normal');const t=doc.splitTextToSize(String(c[1]),cw-5);doc.text(t.slice(0,2),cx,cy+8.2)});
+ y+=28;
+ /* Tabla */
+ const cols=[{t:'#',w:8,a:'center'},{t:'Código',w:34},{t:'Descripción',w:IW-8-34-16-17-19-22},{t:'Unidad',w:16,a:'center'},{t:'Pedido',w:17,a:'right'},{t:'Entregado',w:19,a:'right'},{t:'Recibido ✓',w:22,a:'center'}];
+ const barra=(txt,yy)=>{doc.setFillColor(...AZ);doc.rect(X,yy,IW,6.5,'F');doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(8.5);doc.text(txt,X+3,yy+4.5)};
+ const cab=yy=>{let cx=X;doc.setFillColor(238,241,247);doc.rect(X,yy,IW,6.5,'F');doc.setDrawColor(...GR);doc.rect(X,yy,IW,6.5);doc.setTextColor(...TX);doc.setFont('helvetica','bold');doc.setFontSize(7.6);
+  cols.forEach(c=>{const tx=c.t==='Recibido ✓'?'Recibido':c.t;doc.text(tx,c.a==='right'?cx+c.w-2:c.a==='center'?cx+c.w/2:cx+2,yy+4.4,{align:c.a||'left'});doc.line(cx,yy,cx,yy+6.5);cx+=c.w});doc.line(X+IW,yy,X+IW,yy+6.5);return yy+6.5};
+ barra(ent?'MATERIAL ENTREGADO':'MATERIAL A ENTREGAR',y);y=cab(y+6.5);
+ const nuevaPag=()=>{pie();doc.addPage();pag++;enc();let yy=40;barra('MATERIAL (continuación)',yy);return cab(yy+6.5)};
+ (s.lineas||[]).forEach((l,i)=>{const m=M(l.cod)||{};const dl=doc.splitTextToSize(m.desc||'',cols[2].w-4);const rh=Math.max(7,dl.length*3.6+3.2);
+  if(y+rh>H-24)y=nuevaPag();let cx=X;doc.setDrawColor(...GR);doc.rect(X,y,IW,rh);doc.setTextColor(...TX);doc.setFontSize(8.2);
+  const vals=[String(i+1),l.cod,dl,m.um||'und',qf(+l.q||0),ent?qf(+l.ent||0):'',''];
+  vals.forEach((v,k)=>{const c=cols[k];doc.setFont('helvetica',k===1||k===5?'bold':'normal');
+   if(k===2)doc.text(v,cx+2,y+4.6);else doc.text(String(v),c.a==='right'?cx+c.w-2:c.a==='center'?cx+c.w/2:cx+2,y+rh/2+1.2,{align:c.a||'left'});
+   if(k>0)doc.line(cx,y,cx,y+rh);cx+=c.w});y+=rh});
+ /* Observaciones + firmas (deben caber juntas) */
+ const alto=6.5+16+8+56+16;if(y+alto>H-16){pie();doc.addPage();pag++;enc();y=36}
+ y+=5;barra('OBSERVACIONES (faltantes, daños, cambios)',y);y+=6.5;doc.setDrawColor(...GR);doc.rect(X,y,IW,16);
+ if(s.nota){doc.setFont('helvetica','normal');doc.setFontSize(7.8);doc.setTextColor(...MU);doc.text(doc.splitTextToSize('Nota de la solicitud: '+s.nota,IW-6).slice(0,2),X+3,y+4.5)}
+ y+=22;const bw=(IW-8)/2;
+ [['ENTREGA · ALMACÉN',X],['RECIBE · PRODUCCIÓN',X+bw+8]].forEach(([t,bx])=>{doc.setDrawColor(...GR);doc.roundedRect(bx,y,bw,54,1.5,1.5);doc.setFont('helvetica','bold');doc.setFontSize(8.5);doc.setTextColor(...AZ);doc.text(t,bx+4,y+6.5);
+  doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(...MU);doc.setDrawColor(51,51,51);
+  [['Nombre',16],['Cédula',25],['Firma',41],['Fecha y hora',50]].forEach(([lb,dy])=>{doc.text(lb,bx+4,y+dy-1);doc.line(bx+4,y+dy,bx+bw-4,y+dy)})});
+ y+=60;doc.setFont('helvetica','normal');doc.setFontSize(7.6);doc.setTextColor(85,85,85);
+ doc.text(doc.splitTextToSize('Con su firma, quien recibe declara que recibió el material y las cantidades marcadas en la columna «Recibido». Cualquier diferencia se anota en Observaciones antes de firmar.'+(ent?'':' Esta solicitud aún no se ha entregado en la app: la columna «Entregado» se llena a mano.'),IW),X,y);
+ pie();const tot=pag;for(let k=1;k<=tot;k++){doc.setPage(k);doc.setFillColor(255,255,255);doc.rect(W-X-40,H-11,40,4.5,'F');doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(136,136,136);doc.text(s.id+' · página '+k+' de '+tot,W-X,H-8,{align:'right'})}
+ doc.save('Comprobante_entrega_'+s.id+'.pdf')}
+Object.assign(ACT,{solImp:async(v,el)=>{if(el&&el.classList&&el.classList.contains('sbOff'))return;try{await solImpPdf(v);toast('Comprobante de '+esc(v)+' descargado: imprímelo y que lo firme quien recibe.','ok')}catch(e){console.error(e);toast('No se pudo generar el comprobante: '+(e.message||e),'er')}}});
+const solImpBtn=id=>`<button class="btn ghost sm" data-act="solImp" data-v="${id}" title="Comprobante en PDF para imprimir y firmar">${icon('print',14)}Imprimir para firma</button>`;
+{const _vs=VIEWS.sol;VIEWS.sol=function(){const h=String(_vs.apply(this,arguments));return h.replace(/<button class="btn link sm" data-act="verSol" data-v="([^"]+)">Ver detalle<\/button>/g,(m,id)=>m+solImpBtn(id))}}
+{const _v=verSol;verSol=function(id){const r=_v.apply(this,arguments);try{const mf=document.querySelector('#modal .mf');if(mf&&!mf.querySelector('[data-act=solImp]'))mf.insertAdjacentHTML('afterbegin',solImpBtn(id))}catch(e){}return r};ACT.verSol=verSol}
+/* =====================================================================
+   v4.27.6 · Consumibles consumidos por proyecto (diseño aprobado)
+   Proyectos › cada tanque › «Consumibles consumidos»: tabla dinámica por
+   referencia (entregas − devoluciones + ajustes en proceso), con número de
+   entregas, costo unitario (promedio del kárdex al costo Siesa), valor y %
+   del valor; ordenada de mayor a menor valor y con total. Filtros: período
+   (todo o desde/hasta) y familia (Consumibles por defecto). PDF y Excel
+   (Gerencia y Auxiliar). Solo lee.
+   ===================================================================== */
+ACT_DESCARGA.push('cpPdf','cpXls');
+let CP={pid:null,fam:'Consumibles',d:'',h:''};
+const CP_FAMS=['Consumibles','EPP','Dotación','Herramienta','Accesorios','Materia prima','Todas'];
+function cpDatos(){const o={};const pid=CP.pid;
+ S.movs.forEach(m=>{if(m.proy!==pid)return;const f=(m.f||'').slice(0,10);if(CP.d&&f<CP.d)return;if(CP.h&&f>CP.h)return;
+  let s=0;if(m.t==='Salida')s=1;else if(m.t==='Devolución')s=-1;else if(m.t==='Ajuste WIP')s=m.aj==='-'?-1:1;else return;
+  const mt=M(m.cod)||{};if(CP.fam!=='Todas'&&mt.fam!==CP.fam)return;
+  const r=o[m.cod]||(o[m.cod]={cod:m.cod,desc:mt.desc||m.desc||m.cod,um:mt.um||m.um||'und',fam:mt.fam||'',q:0,v:0,n:0});
+  r.q+=s*(+m.q||0);r.v+=s*(+m.q||0)*(+m.cu||0);if(m.t==='Salida')r.n++});
+ const R=Object.values(o).filter(r=>Math.abs(r.q)>1e-9).map(r=>({...r,cu:r.q?r.v/r.q:0}));R.sort((a,b)=>b.v-a.v||b.q-a.q);
+ const tot=R.reduce((a,r)=>a+r.v,0);R.forEach(r=>r.pc=tot?r.v/tot*100:0);return{R,tot,n:R.reduce((a,r)=>a+r.n,0)}}
+const cpPer=()=>CP.d||CP.h?(CP.d?fd(CP.d):'inicio')+' a '+(CP.h?fd(CP.h):'hoy'):'Todo el proyecto';
+const cpPesos=v=>'$ '+Math.round(v).toLocaleString('es-CO');
+function cpModal(){const p=P(CP.pid);const {R,tot,n}=cpDatos();const fam=CP.fam==='Todas'?'materiales':CP.fam.toLowerCase();
+ const fila=(r,i)=>`<tr><td class="num sub">${i+1}</td><td><b style="white-space:nowrap">${esc(r.cod)}</b></td><td style="min-width:240px">${esc(r.desc)}</td><td class="sub">${esc(r.um)}</td><td class="num"><b>${qf(r.q)}</b></td><td class="num">${r.n}</td><td class="num">${cpPesos(r.cu)}</td><td class="num"><b>${cpPesos(r.v)}</b></td><td class="num sub">${r.pc.toFixed(1)} %</td></tr>`;
+ modal(mh((CP.fam==='Consumibles'?'Consumibles consumidos':'Material consumido · '+CP.fam)+' · '+p.id,'Total por referencia: entregas − devoluciones + ajustes en proceso, al costo de Siesa del kárdex. Ordenado de mayor a menor valor.')+
+ `<div class="fbar" style="margin-bottom:10px;flex-wrap:wrap;gap:8px"><div class="fld" style="margin:0"><label for="cpFam">Familia</label><select class="inp" id="cpFam">${CP_FAMS.map(f=>`<option${f===CP.fam?' selected':''}>${f}</option>`).join('')}</select></div>
+ <div class="fld" style="margin:0"><label for="cpD">Desde</label><input class="inp" type="date" id="cpD" value="${CP.d}"></div><div class="fld" style="margin:0"><label for="cpH">Hasta</label><input class="inp" type="date" id="cpH" value="${CP.h}"></div>
+ ${CP.d||CP.h?`<button class="btn ghost sm" data-act="cpTodo" style="align-self:flex-end">Todo el proyecto</button>`:''}<div class="sp"></div>
+ <button class="btn ghost sm" data-act="cpXls" style="align-self:flex-end">${icon('xls',16)}Excel</button><button class="btn sm" data-act="cpPdf" style="align-self:flex-end">${icon('pdf',16)}PDF</button></div>
+ <div style="display:flex;gap:10px;margin-bottom:10px;flex-wrap:wrap">${[['Período',cpPer()],['Referencias',R.length],['Entregas',n],['Valor total',cpPesos(tot)]].map(([a,b])=>`<div style="flex:1;min-width:140px;border:1px solid var(--line,#e3e7ef);border-radius:10px;padding:8px 12px"><div class="sub">${a}</div><b style="font-size:17px">${esc(String(b))}</b></div>`).join('')}</div>
+ ${R.length?`<div class="tw" style="max-height:52vh;overflow:auto"><table class="t"><thead><tr><th class="r">#</th><th>Código</th><th>Descripción</th><th>Unidad</th><th class="r">Cantidad total</th><th class="r">N.º entregas</th><th class="r">Costo unit.</th><th class="r">Valor total</th><th class="r">% del valor</th></tr></thead><tbody>${R.map(fila).join('')}</tbody>
+ <tfoot><tr><td></td><td colspan="3"><b>TOTAL · ${R.length} referencia${R.length===1?'':'s'}</b></td><td></td><td class="num"><b>${n}</b></td><td></td><td class="num"><b>${cpPesos(tot)}</b></td><td class="num"><b>100 %</b></td></tr></tfoot></table></div>`
+ :empty(`No hay ${fam} entregados a este proyecto${CP.d||CP.h?' en ese período':''}.`,'inbox')}
+ <div class="mf"><button class="btn ghost" data-act="closeM">Cerrar</button></div>`,'w');
+ const on=(id,k)=>{const e=document.getElementById(id);if(e)e.addEventListener('change',()=>{CP[k]=e.value;cpModal()})};on('cpFam','fam');on('cpD','d');on('cpH','h')}
+async function cpPdfGo(){const p=P(CP.pid);const {R,tot,n}=cpDatos();if(!R.length){toast('No hay nada que imprimir con ese filtro.','er');return}
+ const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'mm',format:'letter'});const W=215.9,H=279.4,X=14,IW=W-2*X;const AZ=[36,52,107],GR=[225,229,236],MU=[102,102,102];
+ let logo=null;try{logo=await etqLogoPng()}catch(e){}
+ const tit=CP.fam==='Consumibles'?'CONSUMIBLES CONSUMIDOS POR PROYECTO':('MATERIAL CONSUMIDO POR PROYECTO · '+CP.fam.toUpperCase());
+ const now=new Date();const imp=fd(HOY)+' '+String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+ let pag=1;
+ const enc=()=>{if(logo&&logo.d){try{doc.addImage(logo.d,'PNG',X,12,Math.min(32,10*(logo.r||3)),10)}catch(e){}}
+  doc.setTextColor(...AZ);doc.setFont('helvetica','bold');doc.setFontSize(12.5);doc.text(tit,X+38,17);doc.setFont('helvetica','normal');doc.setFontSize(7.8);doc.setTextColor(...MU);
+  doc.text('Total por referencia · entregas − devoluciones + ajustes en proceso · costo Siesa',X+38,21.5);
+  doc.setFontSize(8);doc.text('Proyecto',W-X,14.5,{align:'right'});doc.setFont('helvetica','bold');doc.setFontSize(15);doc.setTextColor(...AZ);doc.text(p.id,W-X,21.5,{align:'right'});
+  doc.setDrawColor(...AZ);doc.setLineWidth(0.6);doc.line(X,25,W-X,25)};
+ enc();let y=29;
+ const kp=[['Proyecto',p.id+(p.desc?' · '+p.desc:'')],['Período',cpPer()],['Referencias',String(R.length)],['Valor total',cpPesos(tot)]];const kw=(IW-9)/4;
+ kp.forEach(([a,b],i)=>{const kx=X+i*(kw+3);doc.setDrawColor(201,206,216);doc.setLineWidth(0.25);doc.roundedRect(kx,y,kw,15,1.2,1.2);doc.setFont('helvetica','normal');doc.setFontSize(6.8);doc.setTextColor(...MU);doc.text(a.toUpperCase(),kx+3,y+4.5);
+  doc.setFont('helvetica','bold');doc.setFontSize(i===0?8.6:10.5);doc.setTextColor(17,17,17);doc.text(doc.splitTextToSize(b,kw-6).slice(0,2),kx+3,y+10)});
+ y+=20;
+ const cols=[{t:'#',w:7,a:'center'},{t:'Código',w:29},{t:'Descripción',w:IW-7-29-11-20-16-20-23-14},{t:'Unidad',w:11,a:'center'},{t:'Cant. total',w:20,a:'right'},{t:'Entregas',w:16,a:'center'},{t:'Costo unit.',w:20,a:'right'},{t:'Valor total',w:23,a:'right'},{t:'% valor',w:14,a:'right'}];
+ const ax=(c,cx)=>c.a==='right'?cx+c.w-1.8:c.a==='center'?cx+c.w/2:cx+1.8;
+ const cab=()=>{doc.setFillColor(...AZ);doc.rect(X,y,IW,7,'F');doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(7.4);let cx=X;cols.forEach(c=>{doc.text(c.t,ax(c,cx),y+4.7,{align:c.a||'left'});cx+=c.w});y+=7};
+ const pie=()=>{doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(136,136,136);doc.setDrawColor(221,221,221);doc.setLineWidth(0.25);doc.line(X,H-12,W-X,H-12);doc.text('Latamks Almacén · Confidencial · impreso '+imp,X,H-8)};
+ cab();
+ R.forEach((r,i)=>{const dl=doc.splitTextToSize(r.desc,cols[2].w-3.6);const rh=Math.max(6.6,dl.length*3.4+2.6);
+  if(y+rh>H-24){pie();doc.addPage();pag++;enc();y=30;cab()}
+  if(i%2){doc.setFillColor(246,248,251);doc.rect(X,y,IW,rh,'F')}doc.setDrawColor(...GR);doc.line(X,y+rh,X+IW,y+rh);
+  const v=[String(i+1),r.cod,dl,r.um,qf(r.q),String(r.n),cpPesos(r.cu),cpPesos(r.v),r.pc.toFixed(1)+' %'];let cx=X;doc.setTextColor(17,17,17);doc.setFontSize(8);
+  v.forEach((t,k)=>{const c=cols[k];doc.setFont('helvetica',k===1||k===4||k===7?'bold':'normal');if(k===2)doc.text(t,cx+1.8,y+4.3);else doc.text(t,ax(c,cx),y+rh/2+1.2,{align:c.a||'left'});cx+=c.w});y+=rh});
+ if(y+9>H-24){pie();doc.addPage();pag++;enc();y=30}
+ doc.setFillColor(238,241,247);doc.rect(X,y,IW,8,'F');doc.setDrawColor(...AZ);doc.setLineWidth(0.5);doc.line(X,y,X+IW,y);doc.setFont('helvetica','bold');doc.setFontSize(8.2);doc.setTextColor(17,17,17);
+ let cx=X;cols.forEach((c,k)=>{const t=k===1?'TOTAL · '+R.length+' referencia'+(R.length===1?'':'s'):k===5?String(n):k===7?cpPesos(tot):k===8?'100 %':'';if(t)doc.text(t,ax(c,cx),y+5.3,{align:c.a||'left'});cx+=c.w});
+ y+=13;doc.setFont('helvetica','normal');doc.setFontSize(7.6);doc.setTextColor(85,85,85);doc.text(doc.splitTextToSize('Cantidad total = todo lo entregado a este proyecto menos lo devuelto, más los ajustes en proceso. Ordenado de mayor a menor valor. El valor usa el costo de Siesa del kárdex; el costo unitario es el promedio de esas entregas.',IW),X,y);
+ pie();const tp=pag;for(let k=1;k<=tp;k++){doc.setPage(k);doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(136,136,136);doc.text(p.id+' · página '+k+' de '+tp,W-X,H-8,{align:'right'})}
+ doc.save((CP.fam==='Consumibles'?'Consumibles':'Consumo_'+CP.fam.replace(/\s+/g,'_'))+'_'+p.id+'.pdf')}
+function cpXlsGo(){const p=P(CP.pid);const {R,tot,n}=cpDatos();if(!R.length){toast('No hay nada que descargar con ese filtro.','er');return}
+ const A=[[(CP.fam==='Consumibles'?'Consumibles consumidos':'Material consumido · '+CP.fam)+' · proyecto '+p.id+(p.desc?' · '+p.desc:'')],['Período: '+cpPer()+' · entregas − devoluciones + ajustes en proceso · costo Siesa'],[],
+  ['#','Código','Descripción','Familia','Unidad','Cantidad total','N.º entregas','Costo unit.','Valor total','% del valor']];
+ R.forEach((r,i)=>A.push([i+1,r.cod,r.desc,r.fam,r.um,+r.q.toFixed(4),r.n,Math.round(r.cu),Math.round(r.v),+r.pc.toFixed(2)]));
+ A.push([],['','TOTAL · '+R.length+' referencias','','','','',n,'',Math.round(tot),100]);
+ const ws=XLSX.utils.aoa_to_sheet(A);ws['!cols']=[{wch:5},{wch:18},{wch:48},{wch:14},{wch:8},{wch:14},{wch:12},{wch:13},{wch:15},{wch:11}];
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Consumo');XLSX.writeFile(wb,(CP.fam==='Consumibles'?'Consumibles':'Consumo_'+CP.fam.replace(/\s+/g,'_'))+'_'+p.id+'.xlsx')}
+Object.assign(ACT,{
+ cpAbrir:v=>{if(CP.pid!==v)CP={pid:v,fam:'Consumibles',d:'',h:''};cpModal()},
+ cpTodo:()=>{CP.d='';CP.h='';cpModal()},
+ cpPdf:async(v,el)=>{if(el&&el.classList.contains('sbOff'))return;try{await cpPdfGo()}catch(e){console.error(e);toast('No se pudo generar el PDF: '+(e.message||e),'er')}},
+ cpXls:(v,el)=>{if(el&&el.classList.contains('sbOff'))return;try{cpXlsGo()}catch(e){console.error(e);toast('No se pudo generar el Excel: '+(e.message||e),'er')}}});
+{const _pd=proyDet;proyDet=function(p){const h=String(_pd.apply(this,arguments));const k=`<button class="btn ghost sm" data-act="pdfHC" data-v="${p.id}">`;const i=h.indexOf(k);
+ const b=`<button class="btn ghost sm" data-act="cpAbrir" data-v="${p.id}" title="Tabla por referencia de lo consumido en este proyecto">${icon('layers',16)}Consumibles consumidos</button>`;return i<0?h:h.slice(0,i)+b+h.slice(i)}}
 </script>
 </body>
 </html>
