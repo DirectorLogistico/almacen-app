@@ -1023,7 +1023,7 @@ const icon=(n,s=20)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24
 'use strict';
 /* ================= Núcleo ================= */
 const BLANCO=!!SEED.blank;
-const VERSION='4.27.6 · bloque 6';
+const VERSION='4.27.8 · bloque 6';
 const SKEY=BLANCO?'latamks_alm_blanco_v1':'latamks_alm_maqueta_v22',UKEY=BLANCO?'latamks_alm_ui_blanco':'latamks_alm_ui_v2';
 const hoyReal=()=>{const t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
 let HOY=BLANCO?hoyReal():SEED.hoy;
@@ -1664,9 +1664,9 @@ function renderKiosk(){
  const p=K.proy&&P(K.proy);
  const head=`<div class="kh"><img class="logoimg" src="${logoSrc()}" alt="" style="height:30px"><div><b>${K.mode==='dev'?'Devolver material':K.mode==='fdp'?'Reportar daño o pérdida':'Solicitud de material'}</b><small>Taller Latamks · con el usuario del líder${K.tec?' · '+esc(K.tec.nombre):''}</small></div><div class="sp"></div><button class="btn ghost sm" data-act="kioskOut">${U.user?'Volver a la app':'Salir'}</button></div>`;
  let b='';
- if(K.step===1)b=`<h2>¿Quién es?</h2><p class="mut">Escribe tu código y tus iniciales, igual que en el QR de horas. Solo los líderes de producción pueden pedir, devolver y reportar.</p>
+ if(K.step===1)b=`<h2>¿Quién es?</h2><p class="mut">Escribe el código y las iniciales de quien pide (están en su ficha de Técnicos y EPP). Los componentes del BOM los pide un líder; consumibles y herramienta, cualquier técnico activo.</p>
  <div class="two"><div class="fld"><label for="kCod">Código</label><input class="inp big" id="kCod" placeholder="T-001" autocomplete="off"></div><div class="fld"><label for="kIni">Iniciales</label><input class="inp big" id="kIni" placeholder="LS" maxlength="4" autocomplete="off"></div></div>
- <p class="mut3" style="font-size:12px;margin-top:8px">Prueba con T-001 / LS (Luis Sánchez) o T-002 / AG.</p><button class="btn big" data-act="k1" style="margin-top:14px">Continuar</button>`;
+ <button class="btn big" data-act="k1" style="margin-top:14px">Continuar</button>`;
  if(K.step===2)b=`<h2>Hola, ${esc(K.tec.nombre.split(' ')[0])}. ¿Qué necesitas?</h2><div class="kopts">${[['pedir','Pedir material','Componentes del BOM, consumibles y EPP y herramienta en una sola solicitud','inbox'],['dev','Devolver material','Lo que sobró vuelve al almacén y se descuenta del proyecto','redo'],['fdp','Reportar daño o pérdida','Diligencia el formato para que Gerencia apruebe la reposición','warn']].map(t=>`<button class="kopt" data-act="kMode" data-v="${t[0]}">${icon(t[3],22)}<b>${t[1]}</b><span>${t[2]}</span></button>`).join('')}</div>`;
  if(K.step===3)b=`<h2>¿Para qué proyecto?</h2>${S.proys.some(p=>p.estado==='Activo'&&!otOK(p))?`<p class="mut3" style="font-size:12.5px">Los proyectos sin orden de trabajo liberada por Diseño no aparecen.</p>`:''}<div class="kopts">${S.proys.filter(p=>p.estado==='Activo'&&otOK(p)).map(p=>`<button class="kopt" data-act="k2" data-v="${p.id}"><span class="pnum">${p.id}</span><span>${esc(p.desc)} · ${p.op}</span></button>`).join('')}</div><button class="btn link" data-act="kBack">Volver</button>`;
  if(K.step===4&&K.mode==='pedir'){
@@ -1674,14 +1674,14 @@ function renderKiosk(){
   const nT=k=>Object.keys(K.sel).filter(c=>famTab(M(c),p)===k).length;
   const tabs=`<div class="tabs">${KTABS.filter(t=>t[0]==='comp'?p.bom.length:t[0]==='svc'?!p.bom.length:true).map(t=>`<button class="${tab===t[0]?'on':''}" data-act="kTab" data-v="${t[0]}">${t[1]}${nT(t[0])?` <span class="cnt">${nT(t[0])}</span>`:''}</button>`).join('')}</div>`;
   if(tab==='comp'){const secs=[...new Set(p.bom.map(l=>l.sec))];const sec=K.sec||secs.find(s=>p.bom.some(l=>l.sec===s&&l._ent<l.q))||secs[0];K.sec=sec;
-   items=`<div class="fld" style="margin-bottom:12px"><label for="kSec">Sección del BOM</label><select class="sel big" id="kSec" data-f="kSec">${secs.map(s=>`<option ${s===K.sec?'selected':''}>${esc(s)}${p.bom.some(l=>l.sec===s&&l._ent<l.q)?'':' (entregada)'}</option>`).join('')}</select></div>`+
+   items=`<div class="fld" style="margin-bottom:12px"><label for="kQ">Buscar en el BOM (código o descripción)</label><input class="inp big" id="kQ" data-f="kQ" type="search" autocomplete="off" value="${esc(K.q||'')}" placeholder="Ej.: tornillo, unión, lámina"></div>${K.q?`<div class="note" style="margin-bottom:10px">${icon('search',16)}<span>Buscando «${esc(K.q)}» en <b>todas las secciones</b> del BOM. Borra la búsqueda para volver a ver por sección.</span></div>`:''}<div class="fld" style="margin-bottom:12px${K.q?';display:none':''}"><label for="kSec">Sección del BOM</label><select class="sel big" id="kSec" data-f="kSec">${secs.map(s=>`<option ${s===K.sec?'selected':''}>${esc(s)}${p.bom.some(l=>l.sec===s&&l._ent<l.q)?'':' (entregada)'}</option>`).join('')}</select></div>`+
    `<div class="note" style="margin-bottom:10px">${icon('info',16)}<span>Accesorios y materia prima del proyecto se piden aquí, solo hasta lo que falta del BOM. ¿Falta una pieza o una cantidad está mal? <button class="btn link sm" data-act="kBomErr" data-v="">El BOM tiene un error</button></span></div>`+
-   p.bom.filter(l=>l.sec===sec).map(l=>{const d=dispBOM(p.id,l.cod);const pc=(S.bomc||[]).find(x=>x.proy===p.id&&x.cod===l.cod&&x.estado==='Pendiente');
+   (K.q?p.bom.filter(l=>nrmH(l.cod+' '+l.desc+' '+l.sec).includes(nrmH(K.q))):p.bom.filter(l=>l.sec===sec)).map(l=>{const d=dispBOM(p.id,l.cod);const pc=(S.bomc||[]).find(x=>x.proy===p.id&&x.cod===l.cod&&x.estado==='Pendiente');
     if(d<=1e-9)return`<div class="kli kfull"><span><b>${esc(l.cod)}</b><small>${esc(l.desc)} · BOM ${qf(l.q)} · entregado ${qf(l._ent)}</small><small class="kfm">${pc?`Corrección ${pc.id} enviada a Gerencia: cuando la apruebe, se entrega sin pedir otra vez.`:'Ya se entregó todo lo del BOM. ¿Qué pasó?'}</small>${pc?'':`<span class="kfa"><button class="btn ghost sm" data-act="kFdpCod" data-v="${esc(l.cod)}">${icon('warn',14)}Daño o pérdida</button><button class="btn ghost sm" data-act="kDevGo">${icon('redo',14)}Devolver</button><button class="btn ghost sm" data-act="kBomErr" data-v="${esc(l.cod)}">${icon('edit',14)}El BOM tiene un error</button></span>`}</span></div>`;
     return kli(l.cod,l.desc,Math.min(d,l.q),`BOM ${qf(l.q)} · entregado ${qf(l._ent)} · puedes pedir ${qf(d)}`,d,d)}).join('')}
   else{const fams={svc:['Accesorios','Materia prima'],cons:['Consumibles'],epp:['EPP','Dotación','Herramienta']}[tab];const q=nrmH(K.q||'');
-   const L=S.mats.filter(m=>fams.includes(m.fam)&&!m.cl&&stk(m)>0&&(!q||nrmH(m.cod+' '+m.desc).includes(q))).slice(0,30);
-   items=(tab==='svc'?`<div class="note">${icon('info',16)}<span>El ${p.id} es un servicio sin BOM: aquí aparecen accesorios y materia prima. Lo que se entrega queda cargado al proyecto.</span></div>`:'')+`<div class="fld" style="margin-bottom:12px"><label for="kQ">Buscar por código o descripción</label><input class="inp big" id="kQ" data-f="kQ" value="${esc(K.q||'')}" placeholder="Ej.: disco, guante, tornillo"></div>`+L.map(m=>kli(m.cod,m.desc,m.um==='kg'?100:1,`disponible en almacén ${qf(disp(m),m.um)} ${m.um}`,null,null)).join('')}
+   const L=S.mats.filter(m=>fams.includes(m.fam)&&!m.cl&&stk(m)>0&&(!q||q.split(/\s+/).filter(Boolean).every(w=>nrmH(m.cod+' '+m.desc).includes(w)))).sort((a,b)=>a.desc.localeCompare(b.desc)).slice(0,q?120:60);
+   items=(tab==='svc'?`<div class="note">${icon('info',16)}<span>El ${p.id} es un servicio sin BOM: aquí aparecen accesorios y materia prima. Lo que se entrega queda cargado al proyecto.</span></div>`:'')+`<div class="fld" style="margin-bottom:12px"><label for="kQ">Buscar material (código o descripción)</label><input class="inp big" id="kQ" data-f="kQ" type="search" autocomplete="off" value="${esc(K.q||'')}" placeholder="Ej.: disco flap, broca 1/8, soldadura"></div>`+L.map(m=>kli(m.cod,m.desc,m.um==='kg'?100:1,`disponible en almacén ${qf(disp(m),m.um)} ${m.um}`,null,null)).join('')}
   const n=Object.keys(K.sel).length;
   b=`<h2><span class="pnum">${p.id}</span> ¿Qué material necesitas?</h2><p class="mut" style="margin-bottom:10px">Puedes mezclar todas las familias en la misma solicitud: cambia de pestaña y sigue marcando.</p>${tabs}${items}<div class="kbar"><span><b>${n}</b> material(es) en la solicitud</span><button class="btn" data-act="k4" ${n?'':'disabled'}>Revisar y enviar</button></div><button class="btn link" data-act="kBack">Volver</button>`;
  }
@@ -2429,7 +2429,7 @@ const ACT={
  confSol:v=>{const s=S.sols.find(x=>x.id===v);s.conf=true;save();rerender();toast('Recibido confirmado.','ok')},
  simSol:()=>{toast('En 3 segundos llega una solicitud simulada…','i');setTimeout(()=>{const p=S.proys.find(x=>x.id==='00033');avance(p);const L=p.bom.filter(l=>l._ent<l.q&&disp(M(l.cod))>=l.q-l._ent).slice(0,3);const id=nextSeq('sol','SOL-');S.sols.unshift({id,f:HOY,h:nowHM(),proy:'00033',sec:L[0]?L[0].sec:'General',pide:'Luis Sánchez',lineas:L.map(l=>({cod:l.cod,q:l.q-l._ent,ent:0})),estado:'Pendiente',recibe:'',fent:null,urg:'Urgente',ej:true});save();notify(['Gerencia','Auxiliar'],'er','Nueva solicitud urgente',id+' · 00033 · Luis Sánchez (simulada)','sol');rerender()},3000)},
  kiosk:()=>{U.kiosk=true;Object.assign(K,{step:1,tec:null,proy:null,tipo:null,sel:{},sec:null,q:''});closeModal();render();window.scrollTo(0,0)},
- kioskIn:()=>{if(!S.proys.some(p=>p.estado==='Activo')){toast('Primero crea un proyecto activo en Proyectos.','wa');return}const t=S.tecs.find(t=>t.lider&&t.activo&&U.user&&t.nombre.split(' ')[0]===U.user.nombre.split(' ')[0])||S.tecs.find(t=>t.lider&&t.activo);if(!t){toast('No hay líderes registrados. En Técnicos y EPP crea al líder y marca «Es líder».','wa');return}U.kiosk=true;Object.assign(K,{step:2,tec:t,proy:null,tipo:null,sel:{},sec:null,q:''});render()},
+ kioskIn:()=>{if(!S.proys.some(p=>p.estado==='Activo')){toast('Primero crea un proyecto activo en Proyectos.','wa');return}const t=kMiTecnico();U.kiosk=true;Object.assign(K,{step:t?2:1,tec:t||null,proy:null,tipo:null,sel:{},sec:null,q:''});render()},
  kioskOut:()=>{U.kiosk=false;try{if(location.hash==='#qr')history.replaceState(null,'',location.pathname)}catch(e){}render()},
  k1:()=>{const c=$('#kCod').value.trim().toUpperCase(),i=$('#kIni').value.trim().toUpperCase();const t=S.tecs.find(t=>t.cod===c&&t.ini===i&&t.activo);if(!t){toast('Código o iniciales no coinciden.','er');return}if(!t.lider){toast('Solo los líderes de producción pueden pedir, devolver o reportar. Pídele a tu líder.','er');return}K.tec=t;K.step=2;renderKiosk()},
  k2:v=>{K.proy=v;K.step=4;K.sel={};K.sec=null;K.q='';K.tab=null;renderKiosk()},k4:()=>{K.step=5;renderKiosk()},k5:kioskSubmit,
@@ -8783,10 +8783,10 @@ const solImpBtn=id=>`<button class="btn ghost sm" data-act="solImp" data-v="${id
 {const _vs=VIEWS.sol;VIEWS.sol=function(){const h=String(_vs.apply(this,arguments));return h.replace(/<button class="btn link sm" data-act="verSol" data-v="([^"]+)">Ver detalle<\/button>/g,(m,id)=>m+solImpBtn(id))}}
 {const _v=verSol;verSol=function(id){const r=_v.apply(this,arguments);try{const mf=document.querySelector('#modal .mf');if(mf&&!mf.querySelector('[data-act=solImp]'))mf.insertAdjacentHTML('afterbegin',solImpBtn(id))}catch(e){}return r};ACT.verSol=verSol}
 /* =====================================================================
-   v4.27.6 · Consumibles consumidos por proyecto (diseño aprobado)
+   v4.27.6–4.27.7 · Consumibles consumidos por proyecto (diseño aprobado)
    Proyectos › cada tanque › «Consumibles consumidos»: tabla dinámica por
-   referencia (entregas − devoluciones + ajustes en proceso), con número de
-   entregas, costo unitario (promedio del kárdex al costo Siesa), valor y %
+   referencia (entregas − devoluciones + ajustes en proceso), con la cantidad
+   total, costo unitario (promedio del kárdex al costo Siesa), valor y %
    del valor; ordenada de mayor a menor valor y con total. Filtros: período
    (todo o desde/hasta) y familia (Consumibles por defecto). PDF y Excel
    (Gerencia y Auxiliar). Solo lee.
@@ -8805,15 +8805,15 @@ function cpDatos(){const o={};const pid=CP.pid;
 const cpPer=()=>CP.d||CP.h?(CP.d?fd(CP.d):'inicio')+' a '+(CP.h?fd(CP.h):'hoy'):'Todo el proyecto';
 const cpPesos=v=>'$ '+Math.round(v).toLocaleString('es-CO');
 function cpModal(){const p=P(CP.pid);const {R,tot,n}=cpDatos();const fam=CP.fam==='Todas'?'materiales':CP.fam.toLowerCase();
- const fila=(r,i)=>`<tr><td class="num sub">${i+1}</td><td><b style="white-space:nowrap">${esc(r.cod)}</b></td><td style="min-width:240px">${esc(r.desc)}</td><td class="sub">${esc(r.um)}</td><td class="num"><b>${qf(r.q)}</b></td><td class="num">${r.n}</td><td class="num">${cpPesos(r.cu)}</td><td class="num"><b>${cpPesos(r.v)}</b></td><td class="num sub">${r.pc.toFixed(1)} %</td></tr>`;
+ const fila=(r,i)=>`<tr><td class="num sub">${i+1}</td><td><b style="white-space:nowrap">${esc(r.cod)}</b></td><td style="min-width:240px">${esc(r.desc)}</td><td class="sub">${esc(r.um)}</td><td class="num"><b>${qf(r.q)}</b></td><td class="num">${cpPesos(r.cu)}</td><td class="num"><b>${cpPesos(r.v)}</b></td><td class="num sub">${r.pc.toFixed(1)} %</td></tr>`;
  modal(mh((CP.fam==='Consumibles'?'Consumibles consumidos':'Material consumido · '+CP.fam)+' · '+p.id,'Total por referencia: entregas − devoluciones + ajustes en proceso, al costo de Siesa del kárdex. Ordenado de mayor a menor valor.')+
  `<div class="fbar" style="margin-bottom:10px;flex-wrap:wrap;gap:8px"><div class="fld" style="margin:0"><label for="cpFam">Familia</label><select class="inp" id="cpFam">${CP_FAMS.map(f=>`<option${f===CP.fam?' selected':''}>${f}</option>`).join('')}</select></div>
  <div class="fld" style="margin:0"><label for="cpD">Desde</label><input class="inp" type="date" id="cpD" value="${CP.d}"></div><div class="fld" style="margin:0"><label for="cpH">Hasta</label><input class="inp" type="date" id="cpH" value="${CP.h}"></div>
  ${CP.d||CP.h?`<button class="btn ghost sm" data-act="cpTodo" style="align-self:flex-end">Todo el proyecto</button>`:''}<div class="sp"></div>
  <button class="btn ghost sm" data-act="cpXls" style="align-self:flex-end">${icon('xls',16)}Excel</button><button class="btn sm" data-act="cpPdf" style="align-self:flex-end">${icon('pdf',16)}PDF</button></div>
- <div style="display:flex;gap:10px;margin-bottom:10px;flex-wrap:wrap">${[['Período',cpPer()],['Referencias',R.length],['Entregas',n],['Valor total',cpPesos(tot)]].map(([a,b])=>`<div style="flex:1;min-width:140px;border:1px solid var(--line,#e3e7ef);border-radius:10px;padding:8px 12px"><div class="sub">${a}</div><b style="font-size:17px">${esc(String(b))}</b></div>`).join('')}</div>
- ${R.length?`<div class="tw" style="max-height:52vh;overflow:auto"><table class="t"><thead><tr><th class="r">#</th><th>Código</th><th>Descripción</th><th>Unidad</th><th class="r">Cantidad total</th><th class="r">N.º entregas</th><th class="r">Costo unit.</th><th class="r">Valor total</th><th class="r">% del valor</th></tr></thead><tbody>${R.map(fila).join('')}</tbody>
- <tfoot><tr><td></td><td colspan="3"><b>TOTAL · ${R.length} referencia${R.length===1?'':'s'}</b></td><td></td><td class="num"><b>${n}</b></td><td></td><td class="num"><b>${cpPesos(tot)}</b></td><td class="num"><b>100 %</b></td></tr></tfoot></table></div>`
+ <div style="display:flex;gap:10px;margin-bottom:10px;flex-wrap:wrap">${[['Período',cpPer()],['Referencias',R.length],['Valor total',cpPesos(tot)]].map(([a,b])=>`<div style="flex:1;min-width:140px;border:1px solid var(--line,#e3e7ef);border-radius:10px;padding:8px 12px"><div class="sub">${a}</div><b style="font-size:17px">${esc(String(b))}</b></div>`).join('')}</div>
+ ${R.length?`<div class="tw" style="max-height:52vh;overflow:auto"><table class="t"><thead><tr><th class="r">#</th><th>Código</th><th>Descripción</th><th>Unidad</th><th class="r">Cantidad total</th><th class="r">Costo unit.</th><th class="r">Valor total</th><th class="r">% del valor</th></tr></thead><tbody>${R.map(fila).join('')}</tbody>
+ <tfoot><tr><td></td><td colspan="3"><b>TOTAL · ${R.length} referencia${R.length===1?'':'s'}</b></td><td></td><td></td><td class="num"><b>${cpPesos(tot)}</b></td><td class="num"><b>100 %</b></td></tr></tfoot></table></div>`
  :empty(`No hay ${fam} entregados a este proyecto${CP.d||CP.h?' en ese período':''}.`,'inbox')}
  <div class="mf"><button class="btn ghost" data-act="closeM">Cerrar</button></div>`,'w');
  const on=(id,k)=>{const e=document.getElementById(id);if(e)e.addEventListener('change',()=>{CP[k]=e.value;cpModal()})};on('cpFam','fam');on('cpD','d');on('cpH','h')}
@@ -8833,7 +8833,7 @@ async function cpPdfGo(){const p=P(CP.pid);const {R,tot,n}=cpDatos();if(!R.lengt
  kp.forEach(([a,b],i)=>{const kx=X+i*(kw+3);doc.setDrawColor(201,206,216);doc.setLineWidth(0.25);doc.roundedRect(kx,y,kw,15,1.2,1.2);doc.setFont('helvetica','normal');doc.setFontSize(6.8);doc.setTextColor(...MU);doc.text(a.toUpperCase(),kx+3,y+4.5);
   doc.setFont('helvetica','bold');doc.setFontSize(i===0?8.6:10.5);doc.setTextColor(17,17,17);doc.text(doc.splitTextToSize(b,kw-6).slice(0,2),kx+3,y+10)});
  y+=20;
- const cols=[{t:'#',w:7,a:'center'},{t:'Código',w:29},{t:'Descripción',w:IW-7-29-11-20-16-20-23-14},{t:'Unidad',w:11,a:'center'},{t:'Cant. total',w:20,a:'right'},{t:'Entregas',w:16,a:'center'},{t:'Costo unit.',w:20,a:'right'},{t:'Valor total',w:23,a:'right'},{t:'% valor',w:14,a:'right'}];
+ const cols=[{t:'#',w:7,a:'center'},{t:'Código',w:29},{t:'Descripción',w:IW-7-29-11-22-20-23-14},{t:'Unidad',w:11,a:'center'},{t:'Cantidad total',w:22,a:'right'},{t:'Costo unit.',w:20,a:'right'},{t:'Valor total',w:23,a:'right'},{t:'% valor',w:14,a:'right'}];
  const ax=(c,cx)=>c.a==='right'?cx+c.w-1.8:c.a==='center'?cx+c.w/2:cx+1.8;
  const cab=()=>{doc.setFillColor(...AZ);doc.rect(X,y,IW,7,'F');doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(7.4);let cx=X;cols.forEach(c=>{doc.text(c.t,ax(c,cx),y+4.7,{align:c.a||'left'});cx+=c.w});y+=7};
  const pie=()=>{doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(136,136,136);doc.setDrawColor(221,221,221);doc.setLineWidth(0.25);doc.line(X,H-12,W-X,H-12);doc.text('Latamks Almacén · Confidencial · impreso '+imp,X,H-8)};
@@ -8841,20 +8841,20 @@ async function cpPdfGo(){const p=P(CP.pid);const {R,tot,n}=cpDatos();if(!R.lengt
  R.forEach((r,i)=>{const dl=doc.splitTextToSize(r.desc,cols[2].w-3.6);const rh=Math.max(6.6,dl.length*3.4+2.6);
   if(y+rh>H-24){pie();doc.addPage();pag++;enc();y=30;cab()}
   if(i%2){doc.setFillColor(246,248,251);doc.rect(X,y,IW,rh,'F')}doc.setDrawColor(...GR);doc.line(X,y+rh,X+IW,y+rh);
-  const v=[String(i+1),r.cod,dl,r.um,qf(r.q),String(r.n),cpPesos(r.cu),cpPesos(r.v),r.pc.toFixed(1)+' %'];let cx=X;doc.setTextColor(17,17,17);doc.setFontSize(8);
-  v.forEach((t,k)=>{const c=cols[k];doc.setFont('helvetica',k===1||k===4||k===7?'bold':'normal');if(k===2)doc.text(t,cx+1.8,y+4.3);else doc.text(t,ax(c,cx),y+rh/2+1.2,{align:c.a||'left'});cx+=c.w});y+=rh});
+  const v=[String(i+1),r.cod,dl,r.um,qf(r.q),cpPesos(r.cu),cpPesos(r.v),r.pc.toFixed(1)+' %'];let cx=X;doc.setTextColor(17,17,17);doc.setFontSize(8);
+  v.forEach((t,k)=>{const c=cols[k];doc.setFont('helvetica',k===1||k===4||k===6?'bold':'normal');if(k===2)doc.text(t,cx+1.8,y+4.3);else doc.text(t,ax(c,cx),y+rh/2+1.2,{align:c.a||'left'});cx+=c.w});y+=rh});
  if(y+9>H-24){pie();doc.addPage();pag++;enc();y=30}
  doc.setFillColor(238,241,247);doc.rect(X,y,IW,8,'F');doc.setDrawColor(...AZ);doc.setLineWidth(0.5);doc.line(X,y,X+IW,y);doc.setFont('helvetica','bold');doc.setFontSize(8.2);doc.setTextColor(17,17,17);
- let cx=X;cols.forEach((c,k)=>{const t=k===1?'TOTAL · '+R.length+' referencia'+(R.length===1?'':'s'):k===5?String(n):k===7?cpPesos(tot):k===8?'100 %':'';if(t)doc.text(t,ax(c,cx),y+5.3,{align:c.a||'left'});cx+=c.w});
+ let cx=X;cols.forEach((c,k)=>{const t=k===1?'TOTAL · '+R.length+' referencia'+(R.length===1?'':'s'):k===6?cpPesos(tot):k===7?'100 %':'';if(t)doc.text(t,ax(c,cx),y+5.3,{align:c.a||'left'});cx+=c.w});
  y+=13;doc.setFont('helvetica','normal');doc.setFontSize(7.6);doc.setTextColor(85,85,85);doc.text(doc.splitTextToSize('Cantidad total = todo lo entregado a este proyecto menos lo devuelto, más los ajustes en proceso. Ordenado de mayor a menor valor. El valor usa el costo de Siesa del kárdex; el costo unitario es el promedio de esas entregas.',IW),X,y);
  pie();const tp=pag;for(let k=1;k<=tp;k++){doc.setPage(k);doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(136,136,136);doc.text(p.id+' · página '+k+' de '+tp,W-X,H-8,{align:'right'})}
  doc.save((CP.fam==='Consumibles'?'Consumibles':'Consumo_'+CP.fam.replace(/\s+/g,'_'))+'_'+p.id+'.pdf')}
 function cpXlsGo(){const p=P(CP.pid);const {R,tot,n}=cpDatos();if(!R.length){toast('No hay nada que descargar con ese filtro.','er');return}
  const A=[[(CP.fam==='Consumibles'?'Consumibles consumidos':'Material consumido · '+CP.fam)+' · proyecto '+p.id+(p.desc?' · '+p.desc:'')],['Período: '+cpPer()+' · entregas − devoluciones + ajustes en proceso · costo Siesa'],[],
-  ['#','Código','Descripción','Familia','Unidad','Cantidad total','N.º entregas','Costo unit.','Valor total','% del valor']];
- R.forEach((r,i)=>A.push([i+1,r.cod,r.desc,r.fam,r.um,+r.q.toFixed(4),r.n,Math.round(r.cu),Math.round(r.v),+r.pc.toFixed(2)]));
- A.push([],['','TOTAL · '+R.length+' referencias','','','','',n,'',Math.round(tot),100]);
- const ws=XLSX.utils.aoa_to_sheet(A);ws['!cols']=[{wch:5},{wch:18},{wch:48},{wch:14},{wch:8},{wch:14},{wch:12},{wch:13},{wch:15},{wch:11}];
+  ['#','Código','Descripción','Familia','Unidad','Cantidad total','Costo unit.','Valor total','% del valor']];
+ R.forEach((r,i)=>A.push([i+1,r.cod,r.desc,r.fam,r.um,+r.q.toFixed(4),Math.round(r.cu),Math.round(r.v),+r.pc.toFixed(2)]));
+ A.push([],['','TOTAL · '+R.length+' referencias','','','','','',Math.round(tot),100]);
+ const ws=XLSX.utils.aoa_to_sheet(A);ws['!cols']=[{wch:5},{wch:18},{wch:48},{wch:14},{wch:8},{wch:14},{wch:13},{wch:15},{wch:11}];
  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Consumo');XLSX.writeFile(wb,(CP.fam==='Consumibles'?'Consumibles':'Consumo_'+CP.fam.replace(/\s+/g,'_'))+'_'+p.id+'.xlsx')}
 Object.assign(ACT,{
  cpAbrir:v=>{if(CP.pid!==v)CP={pid:v,fam:'Consumibles',d:'',h:''};cpModal()},
@@ -8863,6 +8863,23 @@ Object.assign(ACT,{
  cpXls:(v,el)=>{if(el&&el.classList.contains('sbOff'))return;try{cpXlsGo()}catch(e){console.error(e);toast('No se pudo generar el Excel: '+(e.message||e),'er')}}});
 {const _pd=proyDet;proyDet=function(p){const h=String(_pd.apply(this,arguments));const k=`<button class="btn ghost sm" data-act="pdfHC" data-v="${p.id}">`;const i=h.indexOf(k);
  const b=`<button class="btn ghost sm" data-act="cpAbrir" data-v="${p.id}" title="Tabla por referencia de lo consumido en este proyecto">${icon('layers',16)}Consumibles consumidos</button>`;return i<0?h:h.slice(0,i)+b+h.slice(i)}}
+/* =====================================================================
+   v4.27.8 · Pantalla de pedido para varias personas (licencia de Luis)
+   - Ya no saluda «Hola, Luis» por defecto: si el usuario de Producción
+     tiene ficha de técnico con su mismo nombre (ej. Diego Ballestas), entra
+     como él; si no (cuenta compartida liderpcc, Auxiliar, Gerencia), pide
+     el código y las iniciales de quien va a pedir.
+   - Buscador en «Componentes del BOM» (busca en todas las secciones) y
+     buscador de consumibles/herramienta por varias palabras, en orden
+     alfabético y con más resultados.
+   ===================================================================== */
+function kMiTecnico(){if(!U.user||U.user.rol!=='Producción')return null;
+ const w=nrmH(U.user.nombre||'').split(/\s+/).filter(x=>x.length>1);if(w.length<2)return null;
+ const L=S.tecs.filter(t=>t.activo!==false&&w.every(x=>nrmH(t.nombre||'').split(/\s+/).includes(x)));return L.length===1?L[0]:null}
+{const _e=ACT.kioskEpp;ACT.kioskEpp=function(){const r=_e.apply(this,arguments);if(U.kiosk&&!K.tec){K.eppPend=true;renderKiosk()}return r}}
+{const _k1=ACT.k1;ACT.k1=function(){const r=_k1.apply(this,arguments);if(K.eppPend&&K.tec&&U.kiosk){K.eppPend=false;K.mode='pedir';K.proy='EPP';K.step=4;K.sel={};K.q='';K.dest=(typeof kEppElige==='function'&&kEppElige())?'':K.tec.cod;renderKiosk()}return r}}
+{const _ko=ACT.kioskOut;ACT.kioskOut=function(){K.eppPend=false;return _ko.apply(this,arguments)}}
+{const _ki=ACT.kioskIn;ACT.kioskIn=function(){const r=_ki.apply(this,arguments);if(U.kiosk&&K.tec&&!K.tec.lider&&K.step===2&&!(typeof auxPideBOM==='function'&&auxPideBOM())){K.mode='pedir';K.step=3;renderKiosk()}return r}}
 </script>
 </body>
 </html>
