@@ -1023,7 +1023,7 @@ const icon=(n,s=20)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24
 'use strict';
 /* ================= Núcleo ================= */
 const BLANCO=!!SEED.blank;
-const VERSION='4.27.8 · bloque 6';
+const VERSION='4.27.9 · bloque 6';
 const SKEY=BLANCO?'latamks_alm_blanco_v1':'latamks_alm_maqueta_v22',UKEY=BLANCO?'latamks_alm_ui_blanco':'latamks_alm_ui_v2';
 const hoyReal=()=>{const t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
 let HOY=BLANCO?hoyReal():SEED.hoy;
@@ -1688,7 +1688,7 @@ function renderKiosk(){
  if(K.step===5&&K.mode==='pedir'){const L=Object.entries(K.sel);const ex=L.filter(([c,q])=>{const d=famTab(M(c),p)==='comp'?dispBOM(p.id,c):null;return d!=null&&q>d+1e-9});
   b=`<h2>Revisa tu solicitud</h2><p class="mut"><b>${p.id}</b> · ${esc([...new Set(L.map(([c])=>M(c).fam))].join(' + '))}</p>${tbl(['Material','Familia','Cantidad'],L.map(([c,q])=>{const d=dispBOM(p.id,c);return[`<b>${esc(c)}</b><div class="sub">${esc(M(c).desc)}</div>${d!=null&&q>d+1e-9?`<div class="excw">Excede el BOM en ${qf(q-d)}</div>`:''}`,M(c).fam,qf(q)+' '+M(c).um]}),[2])}
   ${ex.length?`<div class="note wa" style="margin-top:12px">${icon('warn',16)}<span><b>${ex.length} material(es) superan lo que falta del BOM.</b> Vuelva atrás y baje la cantidad. Si se dañó o se perdió, use «Reportar daño o pérdida»; si el BOM está mal, use «El BOM tiene un error».</span></div>`:''}
- ${enVentana()?`<div class="note ok" style="margin-top:12px">${icon('clock',16)}<span>Pedido dentro de la ventana (${ventTxt()}).</span></div>`:`<div class="note wa" style="margin-top:12px">${icon('clock',16)}<span><b>Está fuera de la ventana de pedidos</b> (${ventTxt()}). Se puede enviar como urgente explicando por qué; Gerencia ve estos pedidos en un indicador.</span></div><div class="fld" style="margin-top:8px"><label for="kFv">¿Por qué no puede esperar a la próxima ventana?</label><input class="inp big" id="kFv" placeholder="Ej.: se dañó una pieza y se para el armado"></div>`}
+ ${enVentana()?``:`<div class="note wa" style="margin-top:12px">${icon('clock',16)}<span><b>Está fuera de la ventana de pedidos</b> (${ventTxt()}). Se puede enviar como urgente explicando por qué; Gerencia ve estos pedidos en un indicador.</span></div><div class="fld" style="margin-top:8px"><label for="kFv">¿Por qué no puede esperar a la próxima ventana?</label><input class="inp big" id="kFv" placeholder="Ej.: se dañó una pieza y se para el armado"></div>`}
  <div class="two" style="margin-top:12px"><div class="fld"><label for="kUrg">Urgencia</label><select class="sel big" id="kUrg" ${enVentana()?'':'disabled'}><option>Normal</option><option ${enVentana()?'':'selected'}>Urgente</option></select></div><div class="fld"><label for="kNota">Nota para almacén (opcional)</label><input class="inp big" id="kNota" placeholder="Ej.: recibe Jhon Pérez"></div></div>
  <button class="btn big" data-act="k5" style="margin-top:14px" ${ex.length?'disabled':''}>${icon('check',18)}Enviar solicitud</button><button class="btn link" data-act="kBack">Volver</button>`}
  if(K.step===4&&K.mode==='dev'){const e=entregado(p.id);const L=Object.entries(e).filter(([c,q])=>q>0&&M(c).fam!=='EPP');
@@ -3138,7 +3138,7 @@ function otLibGo(pid){const p=P(pid);p.ot={estado:'Liberada',por:U.user.nombre,f
 /* ---------- Ventanas de pedido de producción ---------- */
 const VENT0=[['07:30','08:00'],['13:00','13:30']];
 const ventanas=()=>(S.cfg&&S.cfg.vent)||VENT0;
-const enVentana=(hm=nowHM())=>ventanas().some(([a,b])=>hm>=a&&hm<=b);
+const enVentana=()=>true; /* v4.27.9 · decisión 149: se pide a cualquier hora, sin ventana de pedidos */
 const ventTxt=()=>ventanas().map(([a,b])=>a+' a '+b).join(' y ');
 /* ---------- Faltantes: almacén los pide a compras ---------- */
 function reqNew(v){const [sid,cod,q]=v.split('|');const s=S.sols.find(x=>x.id===sid);S.reqs=S.reqs||[];if(S.reqs.some(r=>r.sol===sid&&r.cod===cod&&r.estado==='Pendiente')){toast('Ese faltante ya está pedido a compras.','i');return}
