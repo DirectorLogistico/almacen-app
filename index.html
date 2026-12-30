@@ -1023,7 +1023,7 @@ const icon=(n,s=20)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24
 'use strict';
 /* ================= Núcleo ================= */
 const BLANCO=!!SEED.blank;
-const VERSION='4.30.0 · bloque 6';
+const VERSION='4.30.1 · bloque 6';
 const SKEY=BLANCO?'latamks_alm_blanco_v1':'latamks_alm_maqueta_v22',UKEY=BLANCO?'latamks_alm_ui_blanco':'latamks_alm_ui_v2';
 const hoyReal=()=>{const t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
 let HOY=BLANCO?hoyReal():SEED.hoy;
@@ -8880,7 +8880,7 @@ function kMiTecnico(){if(!U.user||U.user.rol!=='Producción')return null;
 {const _k1=ACT.k1;ACT.k1=function(){const r=_k1.apply(this,arguments);if(K.eppPend&&K.tec&&U.kiosk){K.eppPend=false;K.mode='pedir';K.proy='EPP';K.step=4;K.sel={};K.q='';K.dest=(typeof kEppElige==='function'&&kEppElige())?'':K.tec.cod;renderKiosk()}return r}}
 {const _ko=ACT.kioskOut;ACT.kioskOut=function(){K.eppPend=false;return _ko.apply(this,arguments)}}
 {const _ki=ACT.kioskIn;ACT.kioskIn=function(){const r=_ki.apply(this,arguments);if(U.kiosk&&K.tec&&!K.tec.lider&&K.step===2&&!(typeof auxPideBOM==='function'&&auxPideBOM())){K.mode='pedir';K.step=3;renderKiosk()}return r}}
-/* ================= v4.28.0 · Camioneta: salidas y llegadas de la PVW070 (v4.28.1: varias paradas por salida · v4.28.2: motivo escrito y opcional · v4.29.0: alertas de mantenimiento y SOAT · v4.30.0: ubicación en tiempo real) =================
+/* ================= v4.28.0 · Camioneta: salidas y llegadas de la PVW070 (v4.28.1: varias paradas por salida · v4.28.2: motivo escrito y opcional · v4.29.0: alertas de mantenimiento y SOAT · v4.30.0: ubicación en tiempo real · v4.30.1: mapa más alto y viajes por día, mañana, tarde o semana) =================
    Auxiliar (Deivis) registra salida y llegada desde el celular; Gerencia ve el panel, corrige, elimina,
    administra las listas y descarga el formato de Excel. Sin señal: el registro queda en el celular con su
    hora real y un número único, y se envía solo al volver el internet (la base no lo duplica). */
@@ -9009,8 +9009,8 @@ document.head.insertAdjacentHTML('beforeend',`<style id="camCss">
 .camal{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--bd);font-size:13px}.camal:last-child{border-bottom:0}
 .campar{border:1px solid var(--bd);border-radius:14px;padding:12px;margin-bottom:10px;background:rgba(27,42,107,.03)}.campar-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 .campar .copt{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.campar .copt button{min-height:46px;font-size:13px;padding:6px 8px}
-.camgps{display:block;width:100%;height:460px;border:1px solid var(--bd);border-radius:12px;background:var(--bd)}
-@media(max-width:560px){.camgps{height:360px}}
+.camgps{display:block;width:100%;height:700px;max-height:calc(100vh - 140px);min-height:480px;border:1px solid var(--bd);border-radius:12px;background:var(--bd)}
+@media(max-width:560px){.camgps{height:500px;min-height:0}}
 .camoff{min-height:100vh;padding:16px 14px 40px;background:var(--bg)}
 @media(max-width:560px){.copt.c5{grid-template-columns:repeat(3,minmax(0,1fr))}.camres{grid-template-columns:1fr 1fr}}
 </style>`);
@@ -9086,7 +9086,9 @@ ACT.camParDel=v=>{camGrab();CF.par.splice(+v,1);rerender()};
 ACT.camPlaca=v=>{camGrab();CF={placa:v};rerender()};
 ACT.camInspTodo=()=>{camGrab();CF.insp={};CAM_INSP.forEach(i=>CF.insp[i[0]]=true);rerender()};
 document.addEventListener('change',e=>{const k=e.target&&e.target.dataset&&e.target.dataset.camin;if(!k)return;camGrab();CF.insp=CF.insp||{};CF.insp[k]=e.target.checked;rerender()});
-document.addEventListener('change',e=>{if(e.target&&e.target.id==='camMes'){U.f.camMes=e.target.value;rerender()}});
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='camMes'){U.f.camMes=e.target.value;rerender()}if(e.target&&e.target.id==='camDia'&&e.target.value){U.f.camDia=e.target.value;rerender()}});
+ACT.camDiaMov=v=>{U.f.camDia=camSumD(U.f.camDia||camHoyYMD(),+v);rerender()};
+ACT.camDiaHoy=()=>{U.f.camDia=camHoyYMD();rerender()};
 setInterval(()=>{const r=document.getElementById('camReloj');if(r)r.textContent=camHM(new Date().toISOString())},20000);
 const camNum=s=>{s=String(s==null?'':s).trim().replace(/\s/g,'');if(!s)return NaN;if(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s))s=s.replace(/\./g,'').replace(',','.');else s=s.replace(',','.');return +s};
 ACT.camSalir=()=>{camGrab();const c=camS();
@@ -9176,12 +9178,28 @@ function camTablaViajes(L,tit){
  regT('cam','Salidas camioneta',['Fecha','Placa','Conductor','Hora salida','Km salida','Hora llegada','Km llegada','Total horas','Total km','Destino','Motivo','Autorizó','Combustible salida','Combustible llegada','Galones','Valor','Inspección','Novedades','Estado'],
   L.slice().reverse().map(v=>[camF(v.salida_en),v.placa,v.conductor,camHM(v.salida_en),+v.km_salida,v.llegada_en?camHM(v.llegada_en):'',v.km_llegada!=null?+v.km_llegada:'',v.llegada_en?camHHMM(camHoras(v)):'',v.km_llegada!=null?camKm(v):'',v.destino,v.motivo,v.autoriza,v.comb_salida,v.comb_llegada||'',v.tanqueo?+v.galones:'',v.tanqueo?+v.valor:'',v.insp_completa?'Completa':'Con novedad: '+(v.insp_novedad||''),v.novedades||'',v.estado]));
  return`<div class="card"><div class="ch"><div><h3>${tit}</h3><p>${L.length} viaje${L.length===1?'':'s'}</p></div><div style="display:flex;gap:6px">${xbtns('cam')}</div></div>
- ${tbl(['Fecha','Conductor','Salida','Llegada','Km','Destino y motivo','',''],L.map(v=>[`<b>${camF(v.salida_en)}</b><div class="sub">${v.placa}</div>`,esc(v.conductor),`${camHM(v.salida_en)}<div class="sub">${camN(v.km_salida)} km · ${esc(v.comb_salida)}</div>`,v.llegada_en?`${camHM(v.llegada_en)}<div class="sub">${camN(v.km_llegada)} km · ${esc(v.comb_llegada||'')}</div>`:'<span class="camtag ru">En ruta</span>',v.km_llegada!=null?`<b>${camN(camKm(v))}</b><div class="sub">${camDur(camHoras(v))}</div>`:'—',`${esc(v.destino)}<div class="sub">${esc(v.motivo)}${v.tanqueo?' · tanqueó '+nf1.format(v.galones)+' gal ('+money(v.valor)+')':''}</div>`,
+ ${tbl(['Fecha','Conductor','Salida','Llegada','Km','Recorrido','',''],L.map(v=>[`<b>${camF(v.salida_en)}</b><div class="sub">${v.placa}</div>`,esc(v.conductor),`${camHM(v.salida_en)}<div class="sub">${camN(v.km_salida)} km · ${esc(v.comb_salida)}</div>`,v.llegada_en?`${camHM(v.llegada_en)}<div class="sub">${camN(v.km_llegada)} km · ${esc(v.comb_llegada||'')}</div>`:'<span class="camtag ru">En ruta</span>',v.km_llegada!=null?`<b>${camN(camKm(v))}</b><div class="sub">${camDur(camHoras(v))}</div>`:'—',camPar(v).map((x,i,P)=>`<div style="padding:1px 0">${P.length>1?`<span class="mut3">${i+1}.</span> `:''}${esc(x.destino)}${x.motivo?` <span class="sub" style="display:inline">· ${esc(x.motivo)}</span>`:''}</div>`).join('')+(v.tanqueo?`<div class="sub">Tanqueó ${nf1.format(v.galones)} gal (${money(v.valor)})</div>`:''),
   (v._pend||v._pendL?'<span class="camtag pe">Pendiente</span>':'')+(v.revisar_km?'<span class="camtag al">Km</span>':'')+(!v.insp_completa||String(v.insp_novedad||'').trim()?'<span class="camtag al">Inspección</span>':'')+(v.corregido_en?`<span class="camtag pe" title="Corregido por ${esc(v.corregido_por)}: ${esc(v.correccion_nota)}">Corregido</span>`:''),
   camGer()&&!v._pend?`<div class="acts"><button class="btn link sm" data-act="camEdit" data-v="${v.id}">${icon('edit',14)}Corregir</button><button class="btn link sm" data-act="camDel" data-v="${v.id}" style="color:#B91C1C">${icon('trash',14)}Eliminar</button></div>`:'']),[4],520)}</div>`}
-function camListaViajes(){const mesHoy=camMesDe(new Date().toISOString());const mes=U.f.camMes||mesHoy;const V=camViajes();
+function camLunes(ymd){const d=new Date(ymd+'T12:00:00');const w=(d.getDay()+6)%7;d.setDate(d.getDate()-w);return camYMD(d.toISOString())}
+const camSumD=(ymd,n)=>{const d=new Date(ymd+'T12:00:00');d.setDate(d.getDate()+n);return camYMD(d.toISOString())};
+const camFL=ymd=>{const d=new Date(ymd+'T12:00:00');return['domingo','lunes','martes','miércoles','jueves','viernes','sábado'][d.getDay()]+' '+d.getDate()+' de '+MESL[d.getMonth()].toLowerCase()};
+function camListaViajes(){const hoy=camHoyYMD();const mesHoy=hoy.slice(0,7);const V=camViajes();
+ const per=U.f.camPer||'dia',parte=U.f.camParte||'',dia=U.f.camDia||hoy,mes=U.f.camMes||mesHoy;
  const meses=[...new Set(V.map(v=>camMesDe(v.salida_en)).concat([mesHoy]))].sort().reverse();
- return`<div class="fbar"><select class="sel" id="camMes">${meses.map(m=>`<option value="${m}" ${m===mes?'selected':''}>${camMesTxt(m)}</option>`).join('')}</select><div class="sp"></div><button class="btn ghost sm" data-act="camXls" data-v="${mes}">${icon('xls',16)}Formato Excel</button></div>${camTablaViajes(V.filter(v=>camMesDe(v.salida_en)===mes),'Viajes · '+camMesTxt(mes))}`}
+ let L,tit,ctl='';
+ if(per==='mes'){L=V.filter(v=>camMesDe(v.salida_en)===mes);tit=camMesTxt(mes);ctl=`<select class="sel" id="camMes">${meses.map(m=>`<option value="${m}" ${m===mes?'selected':''}>${camMesTxt(m)}</option>`).join('')}</select>`}
+ else if(per==='sem'){const a=camLunes(dia),z=camSumD(a,6);L=V.filter(v=>{const d=camYMD(v.salida_en);return d>=a&&d<=z});tit='Semana del '+camFL(a)+' al '+camFL(z);
+  ctl=`<button class="btn ghost sm" data-act="camDiaMov" data-v="-7" aria-label="Semana anterior">${icon('cl',16)}</button><input class="inp" type="date" id="camDia" value="${dia}" style="width:170px;height:36px"><button class="btn ghost sm" data-act="camDiaMov" data-v="7" aria-label="Semana siguiente">${icon('cr',16)}</button>`}
+ else{L=V.filter(v=>camYMD(v.salida_en)===dia);if(parte==='man')L=L.filter(v=>camD(v.salida_en).getHours()<12);if(parte==='tar')L=L.filter(v=>camD(v.salida_en).getHours()>=12);
+  tit=(dia===hoy?'Hoy, ':'')+camFL(dia)+(parte==='man'?' · mañana (antes de las 12:00)':parte==='tar'?' · tarde (desde las 12:00)':'');
+  ctl=`<button class="btn ghost sm" data-act="camDiaMov" data-v="-1" aria-label="Día anterior">${icon('cl',16)}</button><input class="inp" type="date" id="camDia" value="${dia}" style="width:170px;height:36px"><button class="btn ghost sm" data-act="camDiaMov" data-v="1" aria-label="Día siguiente">${icon('cr',16)}</button>${dia!==hoy?`<button class="btn link sm" data-act="camDiaHoy">Hoy</button>`:''}${seg('camParte',[['','Todo el día'],['man','Mañana'],['tar','Tarde']],parte)}`}
+ const tt=camTot(L);const np=L.reduce((a,v)=>a+camPar(v).length,0);
+ const k=(l,v,d,ic)=>`<div class="c3">${kpi(l,v,d,ic)}</div>`;
+ return`<div class="fbar" style="flex-wrap:wrap;gap:8px">${seg('camPer',[['dia','Día'],['sem','Semana'],['mes','Mes']],per)}${ctl}<div class="sp"></div>${per==='mes'?`<button class="btn ghost sm" data-act="camXls" data-v="${mes}">${icon('xls',16)}Formato Excel</button>`:''}</div>
+ <div class="g12 minis">${k('Salidas',camN(tt.n),tt.n-tt.nc?(tt.n-tt.nc)+' en ruta':'','truck')}${k('Km recorridos',camN(tt.km)+' km','','route')}${k('Horas de uso',camDur(tt.h),'','clock')}${k('Paradas',camN(np),tt.n?nf1.format(np/tt.n)+' por salida':'','pin')}</div>
+ ${camTablaViajes(L.slice().sort((a,b)=>camD(a.salida_en)-camD(b.salida_en)),'Viajes · '+tit)}
+ ${camGer()&&camS().gps&&camS().gps[(camS().veh.find(v=>v.activo)||{}).placa]?`<p class="mut3" style="font-size:12.5px;margin-top:10px">${icon('info',14)} El trazo en el mapa de estos recorridos se ve en la app Guardian JAC, en su historial de recorridos.</p>`:''}`}
 /* ---------- Gerencia: mantenimiento (concesionario, por km) y SOAT ---------- */
 function camMant(){const c=camS();if(c.serr==='falta')return`<div class="note">${icon('warn',16)}<span>Falta instalar en Supabase el <b>SQL 52 · Mantenimiento y SOAT</b>. Cuando lo instales, recarga con Ctrl + Shift + R.</span></div>`;
  const vs=c.veh.filter(v=>v.activo);if(!CF.placa||!vs.find(v=>v.placa===CF.placa))CF.placa=(vs[0]||{}).placa;const h=vs.find(v=>v.placa===CF.placa);if(!h)return empty('No hay vehículos activos','truck');
