@@ -1023,7 +1023,7 @@ const icon=(n,s=20)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24
 'use strict';
 /* ================= Núcleo ================= */
 const BLANCO=!!SEED.blank;
-const VERSION='4.30.1 · bloque 6';
+const VERSION='4.31.0 · bloque 6';
 const SKEY=BLANCO?'latamks_alm_blanco_v1':'latamks_alm_maqueta_v22',UKEY=BLANCO?'latamks_alm_ui_blanco':'latamks_alm_ui_v2';
 const hoyReal=()=>{const t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
 let HOY=BLANCO?hoyReal():SEED.hoy;
@@ -8880,7 +8880,7 @@ function kMiTecnico(){if(!U.user||U.user.rol!=='Producción')return null;
 {const _k1=ACT.k1;ACT.k1=function(){const r=_k1.apply(this,arguments);if(K.eppPend&&K.tec&&U.kiosk){K.eppPend=false;K.mode='pedir';K.proy='EPP';K.step=4;K.sel={};K.q='';K.dest=(typeof kEppElige==='function'&&kEppElige())?'':K.tec.cod;renderKiosk()}return r}}
 {const _ko=ACT.kioskOut;ACT.kioskOut=function(){K.eppPend=false;return _ko.apply(this,arguments)}}
 {const _ki=ACT.kioskIn;ACT.kioskIn=function(){const r=_ki.apply(this,arguments);if(U.kiosk&&K.tec&&!K.tec.lider&&K.step===2&&!(typeof auxPideBOM==='function'&&auxPideBOM())){K.mode='pedir';K.step=3;renderKiosk()}return r}}
-/* ================= v4.28.0 · Camioneta: salidas y llegadas de la PVW070 (v4.28.1: varias paradas por salida · v4.28.2: motivo escrito y opcional · v4.29.0: alertas de mantenimiento y SOAT · v4.30.0: ubicación en tiempo real · v4.30.1: mapa más alto y viajes por día, mañana, tarde o semana) =================
+/* ================= v4.28.0 · Camioneta: salidas y llegadas de la PVW070 (v4.28.1: varias paradas por salida · v4.28.2: motivo escrito y opcional · v4.29.0: alertas de mantenimiento y SOAT · v4.30.0: ubicación en tiempo real · v4.30.1: mapa más alto y viajes por día, mañana, tarde o semana · v4.31.0: avisos en la campana e informe mensual en PDF) =================
    Auxiliar (Deivis) registra salida y llegada desde el celular; Gerencia ve el panel, corrige, elimina,
    administra las listas y descarga el formato de Excel. Sin señal: el registro queda en el celular con su
    hora real y un número único, y se envía solo al volver el internet (la base no lo duplica). */
@@ -9163,7 +9163,7 @@ function camPanel(){
  const cumH=`<div class="camcum">${cum.map(([l,v,col])=>`<div class="r"><div>${l}<div class="b"><i style="width:${v==null?0:Math.round(v*100)}%;background:${col}"></i></div></div><b style="text-align:right">${v==null?'—':pct(v)}</b></div>`).join('')}</div>${gapKm?`<p class="mut3" style="font-size:12px;margin:10px 0 0">${camN(gapKm)} km sin registrar entre viajes este mes.</p>`:''}`;
  const icA={gap:'route',abierta:'clock',insp:'shield',nov:'flag',km:'warn'};
  const alH=A.length?A.slice(0,30).map(a=>`<div class="camal">${icon(icA[a.t],18)}<div style="flex:1;min-width:0"><b>${a.txt}</b><div class="sub">${a.sub} · ${camF(a.v.salida_en)} · ${esc(a.v.destino)}</div></div>${camGer()&&!a.v._pend?`<button class="btn link sm" data-act="camEdit" data-v="${a.v.id}">Revisar</button>`:''}</div>`).join(''):empty('Sin alertas en el mes','check');
- return`<div class="fbar"><select class="sel" id="camMes">${meses.map(m=>`<option value="${m}" ${m===mes?'selected':''}>${camMesTxt(m)}</option>`).join('')}</select><div class="sp"></div><button class="btn ghost sm" data-act="camXls" data-v="${mes}">${icon('xls',16)}Formato Excel</button></div>
+ return`<div class="fbar"><select class="sel" id="camMes">${meses.map(m=>`<option value="${m}" ${m===mes?'selected':''}>${camMesTxt(m)}</option>`).join('')}</select><div class="sp"></div><button class="btn ghost sm" data-act="camXls" data-v="${mes}">${icon('xls',16)}Formato Excel</button><button class="btn sm" data-act="camInforme" data-v="${mes}">${icon('pdf',16)}Informe del mes (PDF)</button></div>
  <div class="card" style="margin-bottom:16px"><div class="ch"><div><h3>Estado actual</h3><p>Dónde está cada vehículo ahora mismo</p></div></div>${estado}${c.veh.filter(v=>v.activo).map(v=>camAvHtml(v.placa)).join('')?`<div style="margin-top:12px">${c.veh.filter(v=>v.activo).map(v=>camAvHtml(v.placa)).join('')}</div>`:''}</div>
  ${camMapa()}
  ${kpis}
@@ -9357,6 +9357,159 @@ entrar=async function(){const r=await _entCam.apply(this,arguments);if(U.user)U.
 ['camSalir','camSalirOk','camLlegar','camPick','camPlaca','camInspTodo','camDescartarOk','camParMot','camParAdd','camParDel'].forEach(a=>{const f=ACT[a];ACT[a]=function(){if(U.camOff&&!U.user){U.user=U.camOff;try{return f.apply(this,arguments)}finally{U.user=null}}return f.apply(this,arguments)}});
 /* ---------- Guardar la app en el celular para abrirla sin señal ---------- */
 if('serviceWorker' in navigator&&location.protocol==='https:'){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(e=>console.warn('sw',e))})}
+/* ================= v4.31.0 · Camioneta: avisos en la campana (solo Gerencia) =================
+   La campana es de cada navegador: la app revisa la base cada minuto mientras está abierta y avisa
+   salidas, llegadas, inspecciones con novedad, salidas de más de 10 horas, SOAT y mantenimiento.
+   Lo ya avisado se recuerda en este navegador para no repetirlo. */
+const CAMV_KEY='alm_cam_vistos_v1',CAMN_KEY='alm_cam_notifs_v1';
+function camNotifPush(tipo,t,msg){const n={id:'c'+Date.now()+Math.random().toString(36).slice(2,6),f:HOY+' '+nowHM(),para:['Gerencia'],tipo,t,msg,leida:false,go:'cam'};
+ const L=camLS(CAMN_KEY,[]);L.unshift(n);camLSset(CAMN_KEY,L.slice(0,40));
+ S.notif.unshift(n);if(U.user&&U.user.rol==='Gerencia'&&!U.kiosk){toast(`<b>${esc(t)}</b><br><span class="mut">${esc(msg)}</span>`,tipo==='er'?'er':tipo==='ok'?'ok':tipo==='wa'?'wa':'i');try{beep(tipo)}catch(e){}const b=$('#bellBtn');if(b){b.classList.remove('ring');void b.offsetWidth;b.classList.add('ring')}}}
+function camNotifRestore(){const L=camLS(CAMN_KEY,[]);const ids=new Set(S.notif.map(n=>n.id));L.slice().reverse().forEach(n=>{if(!ids.has(n.id))S.notif.unshift(n)})}
+function camNotifSync(){const L=camLS(CAMN_KEY,[]);if(!L.length)return;const m={};S.notif.forEach(n=>m[n.id]=n.leida);L.forEach(n=>{if(m[n.id]!=null)n.leida=m[n.id]});camLSset(CAMN_KEY,L)}
+['goN','readAll'].forEach(a=>{const f=ACT[a];if(f)ACT[a]=function(){const r=f.apply(this,arguments);camNotifSync();return r}});
+function camNotifCheck(){if(!camGer()||U.kiosk||U.camOff)return;const c=camS();if(!c.veh.length)return;
+ let V=camLS(CAMV_KEY,null);const nuevo=!V;V=V||{v:{},a:{}};const lim=Date.now()-3*864e5;
+ c.via.filter(v=>camD(v.salida_en)>lim||v.estado==='Abierta').forEach(v=>{const s=V.v[v.id]||'';let x=s;
+  const ruta=camJD(camPar(v));
+  if(!x.includes('S')){x+='S';if(!nuevo)camNotifPush('i','La camioneta salió',`${v.conductor} → ${ruta} · ${camHM(v.salida_en)}${v.revisar_km?' · km para revisión':''}`)}
+  if((!v.insp_completa||String(v.insp_novedad||'').trim())&&!x.includes('N')){x+='N';if(!nuevo)camNotifPush('wa','Inspección con novedad',`${v.conductor}: ${v.insp_novedad||'no marcó todos los puntos'}`)}
+  if(v.estado==='Cerrada'&&!x.includes('L')){x+='L';if(!nuevo)camNotifPush('ok','La camioneta llegó',`${v.conductor} · ${camN(camKm(v))} km · ${camDur(camHoras(v))}${v.tanqueo?' · tanqueó '+nf1.format(v.galones)+' gal':''}${String(v.novedades||'').trim()?' · novedad: '+v.novedades:''}`)}
+  if(v.estado==='Abierta'&&(Date.now()-camD(v.salida_en))/36e5>10&&!x.includes('X')){x+='X';if(!nuevo)camNotifPush('er','Salida abierta hace más de 10 horas',`${v.conductor} → ${ruta} desde ${camF(v.salida_en)} ${camHM(v.salida_en)}`)}
+  V.v[v.id]=x});
+ const hoy=camHoyYMD();
+ c.veh.filter(h=>h.activo).forEach(h=>camAvisos(h.placa).forEach(a=>{const k=h.placa+'|'+a.k+'|'+a.n;if(V.a[k]!==hoy){V.a[k]=hoy;camNotifPush(a.n==='ven'?'er':'wa',h.placa+': '+a.t,a.s)}}));
+ Object.keys(V.v).forEach(id=>{if(!c.via.find(v=>v.id===id))delete V.v[id]});
+ camLSset(CAMV_KEY,V)}
+{const _ent=entrar;entrar=async function(){const r=await _ent.apply(this,arguments);if(U.user&&U.user.rol==='Gerencia'){camNotifRestore();camNotifCheck();if(!U.kiosk)rerender()}return r}}
+setInterval(async()=>{if(!camGer()||U.kiosk||U.camOff||!navigator.onLine||!window.SB)return;
+ try{const c=camS();const desde=new Date(Date.now()-3*864e5).toISOString();
+  const r=await SB.from('alm_veh_viajes').select('*').or('salida_en.gte.'+desde+',estado.eq.Abierta').order('salida_en',{ascending:false}).limit(200);
+  if(r.error||!Array.isArray(r.data))return;const ant=JSON.stringify(c.via.filter(v=>r.data.find(x=>x.id===v.id)));
+  const ids=new Set(r.data.map(x=>x.id));const lim=camD(desde);
+  c.via=c.via.filter(v=>!ids.has(v.id)&&!(camD(v.salida_en)>=lim&&v.estado==='Abierta')).concat(r.data).sort((a,b)=>camD(b.salida_en)-camD(a.salida_en));
+  const n0=S.notif.length;camNotifCheck();
+  const cambio=S.notif.length!==n0||ant!==JSON.stringify(r.data.filter(x=>c.via.find(v=>v.id===x.id)));
+  if(cambio&&!$('#modal').classList.contains('open')&&!(U.view==='cam'&&(U.tab.cam||'reg')==='reg'))rerender()}catch(e){console.warn('cam aviso',e)}},60000);
+
+/* ================= v4.31.0 · Informe mensual de la camioneta en PDF (Gerencia) =================
+   Portada con resumen ejecutivo, indicadores frente al mes anterior, gráficas, conductores, destinos,
+   motivos, combustible, cumplimiento, mantenimiento y SOAT, alertas y el detalle de todos los viajes. */
+const CAM_LOGO_PDF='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';
+async function camInformePdf(mes){
+ const c=camS();const h=c.veh.find(v=>v.activo)||{placa:'PVW070'};const placa=h.placa;const ant=camMesAnt(mes);
+ const V=camViajes().filter(v=>v.placa===placa);const L=V.filter(v=>camMesDe(v.salida_en)===mes).sort((a,b)=>camD(a.salida_en)-camD(b.salida_en));
+ const LA=V.filter(v=>camMesDe(v.salida_en)===ant);const t=camTot(L),ta=camTot(LA);const A=camAlertas(V,mes).filter(a=>a.v.placa===placa);
+ const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'mm',format:'letter'});const W=215.9,H=279.4,X=14,IW=W-2*X;
+ const AZ=[36,52,107],AZ2=[91,125,184],GR=[225,229,236],FO=[246,248,251],MU=[102,102,102],TX=[17,17,17],VE=[21,128,61],RO=[185,28,28],AM=[161,98,7];
+ let logo=null;try{logo=await etqLogoPng()}catch(e){}
+ if(!logo||!logo.d)logo={d:'data:image/png;base64,'+CAM_LOGO_PDF,r:356/126}; /* si no carga el logo de la app, usa el del formato de papel */
+ const now=new Date();const imp=camF(now.toISOString())+' '+camHM(now.toISOString());const quien=(U.user&&U.user.nombre)||'Gerencia';
+ const nfp=v=>v==null||isNaN(v)?'—':nf0.format(Math.round(v*100))+' %';
+ const delta=(a,b,baja)=>{if(a==null||b==null||!b)return{t:'sin mes anterior',c:MU};const d=(a-b)/Math.abs(b);if(Math.abs(d)<.005)return{t:'igual al mes anterior',c:MU};const bien=baja?d<0:d>0;return{t:(d>0?'+':'-')+nf0.format(Math.abs(d*100))+' % vs '+camMesTxt(ant).split(' ')[0].toLowerCase(),c:bien?VE:RO}};
+ let y=0;
+ const san=s=>String(s==null?'':s).replace(/→/g,'>').replace(/[−–—]/g,'-').replace(/[“”]/g,'"').replace(/[‘’]/g,"'").replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/[^\x00-\xFF]/g,'');
+ const txt=(s,x,yy,o={})=>{doc.setFont('helvetica',o.b?'bold':'normal');doc.setFontSize(o.s||9);doc.setTextColor(...(o.c||TX));doc.text(san(s),x,yy,o.a?{align:o.a}:undefined)};
+ const enc=()=>{doc.setFillColor(...AZ);doc.rect(0,0,W,24,'F');
+  if(logo&&logo.d){const lh_=11,lw_=Math.min(36,lh_*(logo.r||3));doc.setFillColor(255,255,255);doc.roundedRect(X,4.5,lw_+5,15,2,2,'F');try{doc.addImage(logo.d,'PNG',X+2.5,6.5,lw_,lh_)}catch(e){}}
+  txt('INFORME MENSUAL DE LA CAMIONETA',X+46,11.5,{b:1,s:13,c:[255,255,255]});txt(placa+' · '+camMesTxt(mes)+' · Latamks S.A.S. · Zona Franca La Cayena',X+46,17.5,{s:8.5,c:[214,222,240]});
+  txt(camMesTxt(mes).toUpperCase(),W-X,11.5,{b:1,s:11,c:[255,255,255],a:'right'});txt('Dirección Logística',W-X,17.5,{s:8,c:[214,222,240],a:'right'});y=32};
+ const nuevaPag=()=>{doc.addPage();enc()};
+ const necesita=n=>{if(y+n>H-18)nuevaPag()};
+ const sec=(n,tit,sub)=>{necesita(34);doc.setFillColor(...AZ);doc.rect(X,y,1.4,6.5,'F');txt(n+'. '+tit,X+4,y+5,{b:1,s:11.5,c:AZ});if(sub)txt(sub,W-X,y+5,{s:7.6,c:MU,a:'right'});y+=10};
+ const tabla=(cols,rows,o={})=>{const fs=o.fs||7.6;const lh=fs*0.42;const ax=(c,cx)=>c.a==='right'?cx+c.w-1.8:c.a==='center'?cx+c.w/2:cx+1.8;
+  const cab=()=>{doc.setFillColor(...AZ);doc.rect(X,y,IW,7,'F');let cx=X;cols.forEach(c=>{txt(c.t,ax(c,cx),y+4.7,{b:1,s:7.2,c:[255,255,255],a:c.a});cx+=c.w});y+=7};
+  necesita(16);cab();
+  rows.forEach((r,i)=>{doc.setFont('helvetica','normal');doc.setFontSize(fs);const L_=r.map((v,k)=>doc.splitTextToSize(san(v),cols[k].w-3.4));const nl=Math.max(1,...L_.map(x=>x.length));const rh=Math.max(6,nl*lh+2.6);
+   if(y+rh>H-18){nuevaPag();cab()}
+   if(i%2){doc.setFillColor(...FO);doc.rect(X,y,IW,rh,'F')}
+   let cx=X;L_.forEach((ls,k)=>{const cc=cols[k];doc.setFont('helvetica',cc.b?'bold':'normal');doc.setFontSize(fs);doc.setTextColor(...(cc.c||TX));doc.text(ls,ax(cc,cx),y+3.9,cc.a?{align:cc.a,lineHeightFactor:1.15}:{lineHeightFactor:1.15});cx+=cc.w});
+   doc.setDrawColor(...GR);doc.setLineWidth(0.2);doc.line(X,y+rh,X+IW,y+rh);y+=rh});
+  if(o.tot){doc.setFillColor(...GR);doc.rect(X,y,IW,6.5,'F');let cx=X;o.tot.forEach((v,k)=>{txt(v,ax(cols[k],cx),y+4.4,{b:1,s:7.6,a:cols[k].a});cx+=cols[k].w});y+=6.5}
+  if(!rows.length){txt('Sin registros en el mes.',X+2,y+5,{s:8,c:MU});y+=8}
+  y+=4};
+ const barras=(items,fmt,col)=>{const mx=Math.max(1e-9,...items.map(x=>x[1]));items.forEach(([l,v])=>{necesita(7);txt(doc.splitTextToSize(san(l),58)[0],X,y+3.6,{s:7.8});doc.setFillColor(...GR);doc.rect(X+62,y+0.8,IW-62-28,3.8,'F');doc.setFillColor(...(col||AZ));doc.rect(X+62,y+0.8,Math.max(0.6,(IW-62-28)*v/mx),3.8,'F');txt(fmt(v),W-X,y+3.6,{b:1,s:7.8,a:'right'});y+=6.2});if(!items.length){txt('Sin datos en el mes.',X,y+4,{s:8,c:MU});y+=7}y+=2};
+ // ---------- Página 1 ----------
+ enc();
+ txt('Resumen ejecutivo',X,y+2,{b:1,s:12,c:AZ});y+=7;
+ const destC={};L.forEach(v=>camPar(v).forEach(p=>{const k=String(p.destino||'').trim();if(k)destC[k]=(destC[k]||0)+1}));const topD=Object.entries(destC).sort((a,b)=>b[1]-a[1])[0];
+ const condC={};L.forEach(v=>{condC[v.conductor]=(condC[v.conductor]||0)+camKm(v)});const topC=Object.entries(condC).sort((a,b)=>b[1]-a[1])[0];
+ const dk=delta(t.km,ta.km);const np=L.reduce((a,v)=>a+camPar(v).length,0);
+ const res=L.length?`En ${camMesTxt(mes).toLowerCase()} la camioneta ${placa} hizo ${camN(t.n)} salida${t.n===1?'':'s'} con ${camN(np)} parada${np===1?'':'s'}, recorrió ${camN(t.km)} km y estuvo ${camDur(t.h)} en uso, en ${t.dias} día${t.dias===1?'':'s'} con uso (${dk.t}). ${topD?`El destino más visitado fue ${topD[0]} (${topD[1]} ${topD[1]===1?'vez':'veces'}). `:''}${topC?`${topC[0]} fue quien más km recorrió (${camN(topC[1])} km). `:''}${t.gal?`Se tanquearon ${nf1.format(t.gal)} galones por ${money(t.gas)}, con un rendimiento de ${t.kmg==null?'—':nf1.format(t.kmg)} km por galón. `:'No se registraron tanqueos en el mes. '}${A.length?`Se presentaron ${A.length} alerta${A.length===1?'':'s'} (detalle en la sección 7).`:'No se presentaron alertas.'}`:`En ${camMesTxt(mes).toLowerCase()} no se registraron salidas de la camioneta ${placa}.`;
+ doc.setFont('helvetica','normal');doc.setFontSize(9.2);const rl=doc.splitTextToSize(san(res),IW);doc.setTextColor(...TX);doc.text(rl,X,y+3,{lineHeightFactor:1.4});y+=rl.length*4.6+5;
+ const K=[['Salidas',camN(t.n),delta(t.n,ta.n)],['Km recorridos',camN(t.km)+' km',delta(t.km,ta.km)],['Horas de uso',camDur(t.h),delta(t.h,ta.h)],
+  ['Gasto en combustible',money(t.gas),delta(t.gas,ta.gas,true)],['Km por galón',t.kmg==null?'—':nf1.format(t.kmg),t.kmg==null?{t:'sin tanqueos',c:MU}:delta(t.kmg,ta.kmg)],['Combustible por km',t.cpk==null?'—':new Intl.NumberFormat('es-CO',{minimumFractionDigits:3,maximumFractionDigits:3}).format(t.cpk)+' gal/km',t.cpk==null?{t:'sin tanqueos',c:MU}:delta(t.cpk,ta.cpk,true)],
+  ['Km por salida',t.kmS==null?'—':nf1.format(t.kmS)+' km',delta(t.kmS,ta.kmS)],['Duración por salida',camDur(t.hS),delta(t.hS,ta.hS)],['Salidas por día con uso',t.sxd==null?'—':nf1.format(t.sxd),{t:t.dias+' día'+(t.dias===1?'':'s')+' con uso',c:MU}]];
+ const kw=(IW-6)/3,kh=19;K.forEach(([l,v,d],i)=>{const kx=X+(i%3)*(kw+3),ky=y+Math.floor(i/3)*(kh+3);doc.setDrawColor(201,206,216);doc.setLineWidth(0.25);doc.setFillColor(255,255,255);doc.roundedRect(kx,ky,kw,kh,1.6,1.6,'FD');doc.setFillColor(...AZ);doc.rect(kx,ky+3,1,kh-6,'F');
+  txt(l.toUpperCase(),kx+4,ky+5,{s:6.8,c:MU});txt(v,kx+4,ky+11.8,{b:1,s:13,c:TX});txt(d.t,kx+4,ky+16.4,{b:1,s:6.9,c:d.c})});
+ y+=3*(kh+3)+4;
+ sec(1,'Km recorridos por día',camN(t.km)+' km en el mes');
+ {const [yy,mm]=mes.split('-').map(Number);const nd=new Date(yy,mm,0).getDate();const kd=Array(nd).fill(0);L.filter(v=>v.estado==='Cerrada').forEach(v=>{kd[camD(v.salida_en).getDate()-1]+=camKm(v)});
+  const mx=Math.max(1,...kd);const ch=46,bw=IW/nd;necesita(ch+12);const base=y+ch;
+  for(let g=0;g<=4;g++){const gy=base-ch*g/4;doc.setDrawColor(...GR);doc.setLineWidth(0.2);doc.line(X,gy,W-X,gy);if(g)txt(camN(mx*g/4),X-1,gy-0.8,{s:6,c:MU,a:'right'})}
+  kd.forEach((v,i)=>{if(v){const bh=Math.max(0.8,v/mx*ch);doc.setFillColor(...AZ2);doc.rect(X+i*bw+bw*0.15,base-bh,bw*0.7,bh,'F');if(bh>6&&nd<=31)txt(camN(v),X+i*bw+bw/2,base-bh-1,{s:5.6,c:MU,a:'center'})}
+   const dow=new Date(yy,mm-1,i+1).getDay();txt(String(i+1),X+i*bw+bw/2,base+4,{s:6,c:dow===0?RO:MU,a:'center'})});
+  y=base+9;txt('Días en rojo: domingos.',X,y,{s:6.8,c:MU});y+=6}
+ // ---------- Conductores, destinos y motivos ----------
+ sec(2,'Uso por conductor');
+ {const M={};L.forEach(v=>{const m=M[v.conductor]=M[v.conductor]||{n:0,km:0,h:0,nc:0};m.n++;if(v.estado==='Cerrada'){m.nc++;m.km+=camKm(v);m.h+=camHoras(v)}});
+  const R=Object.entries(M).sort((a,b)=>b[1].km-a[1].km);
+  tabla([{t:'Conductor',w:IW-25*4-30,b:1},{t:'Salidas',w:25,a:'right'},{t:'Km',w:25,a:'right'},{t:'Horas de uso',w:30,a:'right'},{t:'Km por salida',w:25,a:'right'},{t:'% del km',w:25,a:'right'}],
+   R.map(([k,m])=>[k,camN(m.n),camN(m.km),camDur(m.h),m.nc?nf1.format(m.km/m.nc):'—',t.km?nfp(m.km/t.km):'—']),{tot:['Total',camN(t.n),camN(t.km),camDur(t.h),t.kmS==null?'—':nf1.format(t.kmS),t.km?'100 %':'—']})}
+ sec(3,'Destinos','En salidas con varias paradas, los km y el tiempo se reparten por igual');
+ {const D={};L.forEach(v=>{const P=camPar(v),k=P.length;P.forEach(x=>{const nm=String(x.destino||'').trim()||'—';const d=D[nm]=D[nm]||{n:0,km:0,h:0,nc:0};d.n++;if(v.estado==='Cerrada'){d.nc++;d.km+=camKm(v)/k;d.h+=camHoras(v)/k}})});
+  const R=Object.entries(D).sort((a,b)=>b[1].n-a[1].n);
+  tabla([{t:'#',w:8,a:'center'},{t:'Destino',w:IW-8-20-24-24-28,b:1},{t:'Visitas',w:20,a:'right'},{t:'Km totales',w:24,a:'right'},{t:'Km promedio',w:24,a:'right'},{t:'Tiempo promedio',w:28,a:'right'}],
+   R.map(([d,x],i)=>[i+1,d,camN(x.n),camN(x.km),x.nc?nf1.format(x.km/x.nc):'—',x.nc?camDur(x.h/x.nc):'—']))}
+ sec(4,'Motivos de las salidas','Según el motivo escrito (opcional)');
+ {const mc={};let sin=0;L.forEach(v=>{const S_=[...new Set(camPar(v).map(x=>String(x.motivo||'').trim()).filter(Boolean))];if(!S_.length)sin++;S_.forEach(m=>mc[m]=(mc[m]||0)+1)});
+  barras(Object.entries(mc).sort((a,b)=>b[1]-a[1]).slice(0,12),v=>camN(v)+' salida'+(v===1?'':'s'));if(sin){txt(sin+' salida'+(sin===1?'':'s')+' sin motivo escrito.',X,y,{s:7.4,c:MU});y+=6}}
+ // ---------- Combustible ----------
+ sec(5,'Combustible',t.gal?nf1.format(t.gal)+' gal · '+money(t.gas):'Sin tanqueos');
+ {const T=L.filter(v=>v.tanqueo);
+  tabla([{t:'Fecha',w:24},{t:'Hora',w:16,a:'center'},{t:'Conductor',w:IW-24-16-22-24-26-30},{t:'Galones',w:22,a:'right'},{t:'Valor',w:24,a:'right'},{t:'$ por galón',w:26,a:'right'},{t:'Km del viaje',w:30,a:'right'}],
+   T.map(v=>[camF(v.salida_en),camHM(v.llegada_en),v.conductor,nf2.format(+v.galones),money(v.valor),v.galones?money(v.valor/v.galones):'—',camN(camKm(v))]),
+   T.length?{tot:['Total','','',nf2.format(t.gal),money(t.gas),t.gal?money(t.gas/t.gal):'—','']}:null)}
+ // ---------- Cumplimiento ----------
+ sec(6,'Calidad del registro');
+ {const gapKm=A.filter(a=>a.t==='gap').reduce((s,a)=>s+a.km,0);const conAl=new Set(A.map(a=>a.v.id));
+  const C=[['Inspecciones completas (8 de 8 puntos)',L.length?L.filter(v=>v.insp_completa).length/L.length:null,VE],['Km con registro',t.km+gapKm?t.km/(t.km+gapKm):null,AZ],['Registros sin alertas',L.length?L.filter(v=>!conAl.has(v.id)).length/L.length:null,AZ2]];
+  C.forEach(([l,v,col])=>{necesita(8);txt(l,X,y+3.6,{s:8.2});doc.setFillColor(...GR);doc.rect(X+80,y+0.8,IW-80-24,4,'F');if(v!=null){doc.setFillColor(...col);doc.rect(X+80,y+0.8,Math.max(0.6,(IW-80-24)*v),4,'F')}txt(nfp(v),W-X,y+3.8,{b:1,s:8.6,a:'right'});y+=7.5});
+  if(gapKm){txt(camN(gapKm)+' km quedaron sin registrar entre viajes en el mes.',X,y+1,{s:7.6,c:RO});y+=6}y+=3}
+ // ---------- Alertas ----------
+ sec(7,'Alertas del mes',A.length+' alerta'+(A.length===1?'':'s'));
+ {const tipo={gap:'Km sin registrar',abierta:'Salida de más de 10 h',insp:'Inspección con novedad',nov:'Novedad al llegar',km:'Km para revisión'};
+  tabla([{t:'Fecha',w:24},{t:'Tipo',w:40,b:1},{t:'Detalle',w:IW-24-40-46},{t:'Destino',w:46}],A.map(a=>[camF(a.v.salida_en),tipo[a.t]||a.t,String(a.sub||'').replace(/<[^>]*>/g,''),camJD(camPar(a.v))]))}
+ // ---------- Mantenimiento y SOAT ----------
+ sec(8,'Mantenimiento y SOAT');
+ {const k=camUltKm(placa);const f_=h.mant_prox_km!=null&&k!=null?(+h.mant_prox_km)-k:null;const d=camDiasA(h.soat_vence);
+  const est=(n,tx)=>({t:tx,c:n==='ven'?RO:n==='pro'?AM:VE});
+  const eM=h.mant_prox_km==null?est('pro','Sin configurar'):f_==null?est('pro','Sin km'):f_<=0?est('ven','Vencido'):f_<=CAM_AV_KM?est('pro','Próximo'):est('ok','Al día');
+  const eS=!h.soat_vence?est('pro','Sin fecha'):d<0?est('ven','Vencido'):d<=CAM_AV_DIAS?est('pro','Por vencer'):est('ok','Al día');
+  necesita(26);const bw2=(IW-4)/2;[[`Mantenimiento en el concesionario`,eM,[['Le toca a los',h.mant_prox_km!=null?camN(h.mant_prox_km)+' km':'—'],['Km actual',k!=null?camN(k)+' km':'—'],['Faltan',f_==null?'—':f_<=0?'se pasó '+camN(-f_)+' km':camN(f_)+' km']]],
+   ['SOAT',eS,[['Vence',h.soat_vence?camF(h.soat_vence+'T12:00:00'):'—'],['Faltan',d==null?'—':d<0?'venció hace '+(-d)+' días':d+' días'],['Aviso',CAM_AV_DIAS+' días antes']]]].forEach(([tt,e,F],i)=>{const bx=X+i*(bw2+4);
+   doc.setDrawColor(201,206,216);doc.setLineWidth(0.25);doc.roundedRect(bx,y,bw2,22,1.6,1.6);txt(tt,bx+4,y+5.5,{b:1,s:9,c:AZ});txt(e.t,bx+bw2-4,y+5.5,{b:1,s:8,c:e.c,a:'right'});
+   F.forEach(([a,b],j)=>{const fx=bx+4+j*((bw2-8)/3);txt(a.toUpperCase(),fx,y+12.5,{s:6.4,c:MU});txt(b,fx,y+18,{b:1,s:8.8})})});
+  y+=27;
+  const SV=(c.serv||[]).filter(s=>s.placa===placa&&String(s.fecha).slice(0,7)===mes);
+  if(SV.length)tabla([{t:'Fecha',w:24},{t:'Tipo',w:28,b:1},{t:'Km',w:20,a:'right'},{t:'Concesionario / aseguradora',w:IW-24-28-20-26-34},{t:'Valor',w:26,a:'right'},{t:'Próximo / vence',w:34,a:'right'}],
+   SV.map(s=>[camF(s.fecha+'T12:00:00'),s.tipo,s.km!=null?camN(s.km):'—',s.proveedor||'—',s.valor!=null?money(s.valor):'—',s.tipo==='SOAT'?camF(s.vence+'T12:00:00'):camN(s.prox_km)+' km']));
+  else{txt('En el mes no se registraron mantenimientos ni renovaciones del SOAT.',X,y+1,{s:7.8,c:MU});y+=8}}
+ // ---------- Detalle de viajes ----------
+ sec(9,'Detalle de viajes',L.length+' viaje'+(L.length===1?'':'s'));
+ tabla([{t:'Fecha',w:17},{t:'Salida',w:12,a:'center'},{t:'Llegada',w:13,a:'center'},{t:'Km salida',w:17,a:'right'},{t:'Km llegada',w:17,a:'right'},{t:'Km',w:11,a:'right',b:1},{t:'Horas',w:12,a:'right'},{t:'Recorrido (paradas y motivo)',w:IW-17-12-13-17-17-11-12-26},{t:'Conductor',w:26}],
+  L.map(v=>[camF(v.salida_en).slice(0,5),camHM(v.salida_en),v.llegada_en?camHM(v.llegada_en):'En ruta',camN(v.km_salida),v.km_llegada!=null?camN(v.km_llegada):'—',v.km_llegada!=null?camN(camKm(v)):'—',v.llegada_en?camHHMM(camHoras(v)):'—',
+   camPar(v).map((x,i,P)=>(P.length>1?(i+1)+'. ':'')+x.destino+(x.motivo?' ('+x.motivo+')':'')).join('  ·  ')+(v.tanqueo?'  ·  Tanqueó '+nf1.format(v.galones)+' gal':''),v.conductor]),{fs:7,tot:['Total','','','','',camN(t.km),camHHMM(t.h),camN(t.n)+' salidas',''] });
+ // ---------- Firmas ----------
+ necesita(30);y+=6;const fw=(IW-20)/2;[['Elaboró',quien],['Revisó','Gerencia']].forEach(([a,b],i)=>{const fx=X+i*(fw+20);doc.setDrawColor(...TX);doc.setLineWidth(0.3);doc.line(fx,y+10,fx+fw,y+10);txt(a,fx,y+15,{b:1,s:8.4});txt(b,fx,y+19.5,{s:7.8,c:MU})});
+ // ---------- Pie con número de página ----------
+ const np_=doc.getNumberOfPages?doc.getNumberOfPages():doc.pages?doc.pages.length:1;
+ for(let p=1;p<=np_;p++){doc.setPage(p);doc.setDrawColor(221,221,221);doc.setLineWidth(0.25);doc.line(X,H-12,W-X,H-12);
+  txt('Latamks Almacén · Informe de la camioneta '+placa+' · '+camMesTxt(mes)+' · Confidencial · generado '+imp+' por '+quien,X,H-8,{s:7,c:[136,136,136]});txt('Página '+p+' de '+np_,W-X,H-8,{s:7,c:[136,136,136],a:'right'})}
+ doc.save('Informe_camioneta_'+placa+'_'+camMesTxt(mes).replace(' ','_')+'.pdf');return np_}
+ACT.camInforme=async(mes,el)=>{if(!camGer()){toast('Solo la Gerencia descarga el informe de la camioneta.','wa');return}
+ await sbAccion(el,'Preparando…',async()=>{const n=await camInformePdf(mes||U.f.camMes||camMesDe(new Date().toISOString()));toast('Informe listo: '+n+' página'+(n===1?'':'s')+'.','ok')})};
+Object.assign(ACT_PERM,{camInforme:'cam.admin'});
 </script>
 </body>
 </html>
