@@ -1023,7 +1023,7 @@ const icon=(n,s=20)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24
 'use strict';
 /* ================= Núcleo ================= */
 const BLANCO=!!SEED.blank;
-const VERSION='4.28.2 · bloque 6';
+const VERSION='4.29.0 · bloque 6';
 const SKEY=BLANCO?'latamks_alm_blanco_v1':'latamks_alm_maqueta_v22',UKEY=BLANCO?'latamks_alm_ui_blanco':'latamks_alm_ui_v2';
 const hoyReal=()=>{const t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
 let HOY=BLANCO?hoyReal():SEED.hoy;
@@ -8880,7 +8880,7 @@ function kMiTecnico(){if(!U.user||U.user.rol!=='Producción')return null;
 {const _k1=ACT.k1;ACT.k1=function(){const r=_k1.apply(this,arguments);if(K.eppPend&&K.tec&&U.kiosk){K.eppPend=false;K.mode='pedir';K.proy='EPP';K.step=4;K.sel={};K.q='';K.dest=(typeof kEppElige==='function'&&kEppElige())?'':K.tec.cod;renderKiosk()}return r}}
 {const _ko=ACT.kioskOut;ACT.kioskOut=function(){K.eppPend=false;return _ko.apply(this,arguments)}}
 {const _ki=ACT.kioskIn;ACT.kioskIn=function(){const r=_ki.apply(this,arguments);if(U.kiosk&&K.tec&&!K.tec.lider&&K.step===2&&!(typeof auxPideBOM==='function'&&auxPideBOM())){K.mode='pedir';K.step=3;renderKiosk()}return r}}
-/* ================= v4.28.0 · Camioneta: salidas y llegadas de la PVW070 (v4.28.1: varias paradas por salida · v4.28.2: motivo escrito y opcional) =================
+/* ================= v4.28.0 · Camioneta: salidas y llegadas de la PVW070 (v4.28.1: varias paradas por salida · v4.28.2: motivo escrito y opcional · v4.29.0: alertas de mantenimiento y SOAT) =================
    Auxiliar (Deivis) registra salida y llegada desde el celular; Gerencia ve el panel, corrige, elimina,
    administra las listas y descarga el formato de Excel. Sin señal: el registro queda en el celular con su
    hora real y un número único, y se envía solo al volver el internet (la base no lo duplica). */
@@ -8894,7 +8894,7 @@ let CAMQ=camLS(CAMQ_KEY,[]),CAMOK=camLS(CAMOK_KEY,[]);
 let CF={};               // formulario en curso (se conserva al cambiar de pantalla)
 let CAM_ENVIANDO=false;
 const camUUID=()=>{try{if(crypto.randomUUID)return crypto.randomUUID()}catch(e){}return'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16)})};
-function camS(){if(!S.cam)S.cam={veh:[],lis:{conductor:[],destino:[],motivo:[],autoriza:[]},via:[],err:''};return S.cam}
+function camS(){if(!S.cam)S.cam={veh:[],lis:{conductor:[],destino:[],motivo:[],autoriza:[]},via:[],serv:[],err:''};if(!S.cam.serv)S.cam.serv=[];return S.cam}
 const camEs=()=>!!(U.user&&CAM_ROLES.includes(U.user.rol));
 const camGer=()=>!!(U.user&&U.user.rol==='Gerencia');
 /* ---------- Fechas y números ---------- */
@@ -8919,7 +8919,9 @@ async function camCargar(){const c=camS();
   const e=v.error||l.error||t.error;if(e)throw e;
   c.veh=v.data||[];c.lis={conductor:[],destino:[],motivo:[],autoriza:[]};c.lisAll=l.data||[];
   (l.data||[]).forEach(x=>{if(x.activo&&c.lis[x.tipo])c.lis[x.tipo].push(x.valor)});
-  c.via=t.data||[];c.err='';camCache()}
+  c.via=t.data||[];c.err='';
+  try{const s=await SB.from('alm_veh_servicios').select('*').order('fecha',{ascending:false}).order('id',{ascending:false}).limit(500);if(s.error)throw s.error;c.serv=s.data||[];c.serr=''}catch(e){c.serv=[];c.serr='falta'}
+  camCache()}
  catch(e){console.error(e);c.err=/alm_veh|relation|does not exist|schema cache/i.test(String(e.message||e))?'falta':'red'}}
 const _cdCam=cargarDatos;
 cargarDatos=async function(){const r=await _cdCam.apply(this,arguments);await camCargar();return r};
@@ -8938,6 +8940,16 @@ function camSug(){const c=camS();const n={};camViajes().forEach(v=>camPar(v).for
  const L=Object.entries(n).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);return[...new Set(c.lis.destino.concat(L))].slice(0,80)}
 function camSugM(){const c=camS();const n={};camViajes().forEach(v=>camPar(v).forEach(x=>{const k=String(x.motivo||'').trim();if(k)n[k]=(n[k]||0)+1}));
  return[...new Set(c.lis.motivo.filter(m=>m!=='Otro').concat(Object.entries(n).sort((a,b)=>b[1]-a[1]).map(x=>x[0])))].slice(0,80)}
+const CAM_AV_DIAS=15,CAM_AV_KM=300;
+const camDiasA=s=>{if(!s)return null;const a=new Date(s+'T00:00:00'),h=new Date();h.setHours(0,0,0,0);return Math.round((a-h)/864e5)};
+function camAvisos(placa){const h=camS().veh.find(x=>x.placa===placa);const A=[];if(!h)return A;
+ if(h.soat_vence){const d=camDiasA(h.soat_vence);if(d<0)A.push({k:'soat',n:'ven',t:`SOAT vencido desde el ${camF(h.soat_vence+'T12:00:00')}`,s:`Hace ${-d} día${d===-1?'':'s'}. No debería salir hasta renovarlo.`});
+  else if(d<=CAM_AV_DIAS)A.push({k:'soat',n:'pro',t:d===0?'El SOAT vence hoy':`El SOAT vence en ${d} día${d===1?'':'s'}`,s:`Vence el ${camF(h.soat_vence+'T12:00:00')}. Hay que renovarlo.`})}
+ if(h.mant_prox_km!=null){const k=camUltKm(placa);if(k!=null){const f=(+h.mant_prox_km)-k;
+  if(f<=0)A.push({k:'mant',n:'ven',t:`Mantenimiento vencido: se pasó ${camN(-f)} km`,s:`Le tocaba a los ${camN(h.mant_prox_km)} km en el concesionario. Km actual: ${camN(k)}.`});
+  else if(f<=CAM_AV_KM)A.push({k:'mant',n:'pro',t:`Mantenimiento en ${camN(f)} km`,s:`Le toca a los ${camN(h.mant_prox_km)} km en el concesionario. Km actual: ${camN(k)}.`})}}
+ return A}
+const camAvHtml=placa=>camAvisos(placa).map(a=>`<div class="camq ${a.n==='ven'?'err':'pend'}">${icon(a.k==='soat'?'shield':'tool',18)}<span style="flex:1"><b>${a.t}.</b> ${a.s}</span>${camGer()?`<button class="btn ghost sm" data-act="camServ" data-v="${a.k==='soat'?'SOAT':'Mantenimiento'}">${a.k==='soat'?'Renovar':'Registrar'}</button>`:''}</div>`).join('');
 const camAbierta=placa=>camViajes().find(v=>v.placa===placa&&v.estado==='Abierta');
 function camUltKm(placa){const v=camViajes().find(x=>x.placa===placa);if(v)return +(v.km_llegada!=null?v.km_llegada:v.km_salida);const h=camS().veh.find(x=>x.placa===placa);return h&&h.km_inicial!=null?+h.km_inicial:null}
 /* ---------- Cola sin señal ---------- */
@@ -8957,7 +8969,7 @@ window.addEventListener('online',()=>{camFlush();if(U.user||U.camOff)rerender()}
 window.addEventListener('offline',()=>{if((U.user&&U.view==='cam')||U.camOff)rerender()});
 setInterval(camFlush,30000);
 /* ---------- Menú ---------- */
-(function(){const i=NAV.findIndex(n=>n.id==='epp');NAV.splice(i+1,0,{id:'cam',t:'Camioneta',ic:'truck',r:CAM_ROLES.slice(),badge:()=>camGer()?camAlertas(camViajes(),camMesDe(new Date().toISOString())).length:0})})();
+(function(){const i=NAV.findIndex(n=>n.id==='epp');NAV.splice(i+1,0,{id:'cam',t:'Camioneta',ic:'truck',r:CAM_ROLES.slice(),badge:()=>{if(!camEs())return 0;const av=camS().veh.filter(v=>v.activo).reduce((a,v)=>a+camAvisos(v.placa).length,0);return camGer()?av+camAlertas(camViajes(),camMesDe(new Date().toISOString())).length:av}})})();
 if(typeof NAVQ_CLAVES==='object')NAVQ_CLAVES.cam='camioneta vehiculo pvw070 salida llegada conductor km combustible tanqueo viaje';
 /* ---------- Estilos del módulo (mismos colores y tarjetas de la app) ---------- */
 document.head.insertAdjacentHTML('beforeend',`<style id="camCss">
@@ -9003,10 +9015,10 @@ document.head.insertAdjacentHTML('beforeend',`<style id="camCss">
 VIEWS.cam=function(){
  const c=camS();
  if(c.err==='falta')return`<div class="camw"><div class="note">${icon('warn',16)}<span>Falta instalar en Supabase el <b>SQL 49 · Camioneta</b>. Cuando lo instales, recarga con Ctrl + Shift + R.</span></div></div>`;
- const T=camGer()?[['reg','Registrar'],['pan','Panel'],['via','Viajes'],['lis','Listas']]:[['reg','Registrar'],['mis','Mis registros']];
+ const T=camGer()?[['reg','Registrar'],['pan','Panel'],['via','Viajes'],['man','Mantenimiento y SOAT'],['lis','Listas']]:[['reg','Registrar'],['mis','Mis registros']];
  let tab=U.tab.cam||'reg';if(!T.find(t=>t[0]===tab))tab='reg';
  const tabs=`<div class="tabs" style="margin:0 0 14px">${T.map(t=>`<button class="${tab===t[0]?'on':''}" data-act="tab" data-k="cam" data-v="${t[0]}">${t[1]}</button>`).join('')}</div>`;
- const body=tab==='pan'?camPanel():tab==='via'?camListaViajes():tab==='lis'?camListas():tab==='mis'?camMis():camRegistrar();
+ const body=tab==='man'?camMant():tab==='pan'?camPanel():tab==='via'?camListaViajes():tab==='lis'?camListas():tab==='mis'?camMis():camRegistrar();
  return tabs+body};
 function camColaHtml(){
  const e=CAMQ.find(q=>q.st==='err');const n=CAMQ.length;
@@ -9020,7 +9032,7 @@ function camRegistrar(){
  const est=ab?`<span class="pill ruta">${icon('route',15)}En ruta</span><span class="mut">${esc(ab.conductor)} → <b>${esc(ab.destino)}</b> · desde ${camHM(ab.salida_en)} (${camDur((Date.now()-camD(ab.salida_en))/36e5)})</span>`:`<span class="pill base">${icon('pin',15)}En base</span><span class="mut">Último km: <b>${camUltKm(CF.placa)==null?'sin registro':camN(camUltKm(CF.placa))}</b></span>`;
  return`<div class="camw">${camColaHtml()}
   <div class="card" style="margin-bottom:14px"><div class="camst">${vs.length>1?`<div class="seg">${vs.map(v=>`<button class="${v.placa===CF.placa?'on':''}" data-act="camPlaca" data-v="${v.placa}">${v.placa}</button>`).join('')}</div>`:`<b style="font-size:18px">${icon('truck',20)} ${CF.placa}</b>`}${est}</div></div>
-  ${ab?camFormLlegada(ab):camFormSalida()}</div>`}
+  ${camAvHtml(CF.placa)}${ab?camFormLlegada(ab):camFormSalida()}</div>`}
 const camOpts=(k,L,cls='')=>`<div class="copt ${cls}">${L.map(x=>`<button type="button" class="${CF[k]===x?'on':''}" data-act="camPick" data-k="${k}" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
 function camFormSalida(){
  const c=camS();const ult=camUltKm(CF.placa);
@@ -9147,7 +9159,7 @@ function camPanel(){
  const icA={gap:'route',abierta:'clock',insp:'shield',nov:'flag',km:'warn'};
  const alH=A.length?A.slice(0,30).map(a=>`<div class="camal">${icon(icA[a.t],18)}<div style="flex:1;min-width:0"><b>${a.txt}</b><div class="sub">${a.sub} · ${camF(a.v.salida_en)} · ${esc(a.v.destino)}</div></div>${camGer()&&!a.v._pend?`<button class="btn link sm" data-act="camEdit" data-v="${a.v.id}">Revisar</button>`:''}</div>`).join(''):empty('Sin alertas en el mes','check');
  return`<div class="fbar"><select class="sel" id="camMes">${meses.map(m=>`<option value="${m}" ${m===mes?'selected':''}>${camMesTxt(m)}</option>`).join('')}</select><div class="sp"></div><button class="btn ghost sm" data-act="camXls" data-v="${mes}">${icon('xls',16)}Formato Excel</button></div>
- <div class="card" style="margin-bottom:16px"><div class="ch"><div><h3>Estado actual</h3><p>Dónde está cada vehículo ahora mismo</p></div></div>${estado}</div>
+ <div class="card" style="margin-bottom:16px"><div class="ch"><div><h3>Estado actual</h3><p>Dónde está cada vehículo ahora mismo</p></div></div>${estado}${c.veh.filter(v=>v.activo).map(v=>camAvHtml(v.placa)).join('')?`<div style="margin-top:12px">${c.veh.filter(v=>v.activo).map(v=>camAvHtml(v.placa)).join('')}</div>`:''}</div>
  ${kpis}
  <div class="g12"><div class="c8"><div class="card"><div class="ch"><div><h3>Km por día</h3><p>${camMesTxt(mes)} · ${camN(t.km)} km</p></div></div>${t.km?colDia:empty('Sin viajes cerrados en el mes','bars')}</div></div>
  <div class="c4"><div class="card"><div class="ch"><div><h3>Cumplimiento</h3><p>Calidad del registro</p></div></div>${cumH}</div></div></div>
@@ -9166,6 +9178,53 @@ function camTablaViajes(L,tit){
 function camListaViajes(){const mesHoy=camMesDe(new Date().toISOString());const mes=U.f.camMes||mesHoy;const V=camViajes();
  const meses=[...new Set(V.map(v=>camMesDe(v.salida_en)).concat([mesHoy]))].sort().reverse();
  return`<div class="fbar"><select class="sel" id="camMes">${meses.map(m=>`<option value="${m}" ${m===mes?'selected':''}>${camMesTxt(m)}</option>`).join('')}</select><div class="sp"></div><button class="btn ghost sm" data-act="camXls" data-v="${mes}">${icon('xls',16)}Formato Excel</button></div>${camTablaViajes(V.filter(v=>camMesDe(v.salida_en)===mes),'Viajes · '+camMesTxt(mes))}`}
+/* ---------- Gerencia: mantenimiento (concesionario, por km) y SOAT ---------- */
+function camMant(){const c=camS();if(c.serr==='falta')return`<div class="note">${icon('warn',16)}<span>Falta instalar en Supabase el <b>SQL 52 · Mantenimiento y SOAT</b>. Cuando lo instales, recarga con Ctrl + Shift + R.</span></div>`;
+ const vs=c.veh.filter(v=>v.activo);if(!CF.placa||!vs.find(v=>v.placa===CF.placa))CF.placa=(vs[0]||{}).placa;const h=vs.find(v=>v.placa===CF.placa);if(!h)return empty('No hay vehículos activos','truck');
+ const k=camUltKm(h.placa);const d=camDiasA(h.soat_vence);const f=h.mant_prox_km!=null&&k!=null?(+h.mant_prox_km)-k:null;
+ const pill=(n,txt)=>`<span class="camtag ${n==='ven'?'al':n==='pro'?'pe':'ok'}" style="font-size:12.5px;padding:3px 10px">${txt}</span>`;
+ const sSoat=!h.soat_vence?pill('pro','Sin fecha'):d<0?pill('ven','Vencido'):d<=CAM_AV_DIAS?pill('pro','Por vencer'):pill('ok','Al día');
+ const sMan=h.mant_prox_km==null?pill('pro','Sin configurar'):f==null?pill('pro','Sin km registrado'):f<=0?pill('ven','Vencido'):f<=CAM_AV_KM?pill('pro','Próximo'):pill('ok','Al día');
+ const S_=c.serv.filter(s=>s.placa===h.placa);
+ return`<div class="fbar">${vs.length>1?`<div class="seg">${vs.map(v=>`<button class="${v.placa===CF.placa?'on':''}" data-act="camPlaca" data-v="${v.placa}">${v.placa}</button>`).join('')}</div>`:`<b style="font-size:16px">${icon('truck',18)} ${h.placa}</b>`}<div class="sp"></div><button class="btn ghost sm" data-act="camAvCfg">${icon('sliders',16)}Configurar</button></div>
+ ${camAvHtml(h.placa)}
+ <div class="g12"><div class="c6"><div class="card"><div class="ch"><div><h3>${icon('tool',18)} Mantenimiento en el concesionario</h3><p>Por kilometraje · aviso ${camN(CAM_AV_KM)} km antes</p></div>${sMan}</div>
+  <div class="camres"><div><small>Le toca a los</small><b>${h.mant_prox_km!=null?camN(h.mant_prox_km)+' km':'—'}</b></div><div><small>Km actual</small><b>${k!=null?camN(k)+' km':'—'}</b></div>
+  <div><small>Faltan</small><b>${f==null?'—':f<=0?'Se pasó '+camN(-f)+' km':camN(f)+' km'}</b></div><div><small>Va cada</small><b>${h.mant_cada_km?camN(h.mant_cada_km)+' km':'—'}</b></div></div>
+  <button class="btn" style="margin-top:16px;width:100%" data-act="camServ" data-v="Mantenimiento">${icon('check',18)}Registrar mantenimiento hecho</button></div></div>
+ <div class="c6"><div class="card"><div class="ch"><div><h3>${icon('shield',18)} SOAT</h3><p>Aviso ${CAM_AV_DIAS} días antes del vencimiento</p></div>${sSoat}</div>
+  <div class="camres"><div><small>Vence</small><b>${h.soat_vence?camF(h.soat_vence+'T12:00:00'):'—'}</b></div><div><small>Faltan</small><b>${d==null?'—':d<0?'Venció hace '+(-d)+' días':d+' días'}</b></div></div>
+  <button class="btn" style="margin-top:16px;width:100%" data-act="camServ" data-v="SOAT">${icon('check',18)}Registrar renovación del SOAT</button></div></div></div>
+ <div class="card"><div class="ch"><div><h3>Historial</h3><p>Mantenimientos y renovaciones registrados por la Gerencia</p></div></div>
+ ${tbl(['Fecha','Tipo','Km','Concesionario / aseguradora','Valor','Próximo / vence','Nota','Registró'],S_.map(s=>[camF(s.fecha+'T12:00:00'),s.tipo==='SOAT'?'<b>SOAT</b>':'<b>Mantenimiento</b>',s.km!=null?camN(s.km):'—',esc(s.proveedor||'—'),s.valor!=null?money(s.valor):'—',s.tipo==='SOAT'?'Vence '+camF(s.vence+'T12:00:00'):camN(s.prox_km)+' km',esc(s.nota||''),esc(s.por)]),[2,4])}</div>`}
+const camHoyYMD=()=>camYMD(new Date().toISOString());
+ACT.camAvCfg=()=>{if(!camGer())return;const h=camS().veh.find(x=>x.placa===CF.placa);if(!h)return;
+ modal(mh('Configurar alertas · '+h.placa,'Datos de partida. Después se actualizan solos cada vez que registras un mantenimiento o una renovación.')+`<div class="g12" style="margin:0">
+ <div class="c12"><div class="fld"><label for="caSoat">El SOAT vence el</label><input class="inp" id="caSoat" type="date" value="${esc(h.soat_vence||'')}"></div></div>
+ <div class="c6"><div class="fld"><label for="caCada">Va al concesionario cada (km)</label><input class="inp" id="caCada" inputmode="numeric" value="${h.mant_cada_km!=null?+h.mant_cada_km:''}" placeholder="Ej.: 5000"></div></div>
+ <div class="c6"><div class="fld"><label for="caProx">El próximo le toca a los (km)</label><input class="inp" id="caProx" inputmode="numeric" value="${h.mant_prox_km!=null?+h.mant_prox_km:''}" placeholder="Ej.: 60000"></div></div></div>
+ <p class="mut3" style="font-size:12.5px">El km del próximo mantenimiento sale de la última factura o del libro de mantenimiento del concesionario.</p>
+ <div class="mf"><button class="btn ghost" data-act="closeM">Cancelar</button><button class="btn" data-act="camAvCfgOk" data-v="${h.placa}">Guardar</button></div>`,'s')};
+ACT.camAvCfgOk=async(v,el)=>{const g=id=>(document.getElementById(id)||{}).value||'';const cada=g('caCada').trim()===''?null:camNum(g('caCada')),prox=g('caProx').trim()===''?null:camNum(g('caProx'));
+ if(cada!=null&&(isNaN(cada)||cada<=0)){toast('Escribe cada cuántos km va al concesionario.','wa');return}if(prox!=null&&(isNaN(prox)||prox<0)){toast('El km del próximo mantenimiento no es válido.','wa');return}
+ await sbAccion(el,'Guardando…',async()=>{const {error}=await SB.rpc('alm_veh_alertas_config',{p_placa:v,p_soat_vence:g('caSoat')||null,p_cada_km:cada,p_prox_km:prox});if(error)throw error;await camCargar();closeModal();rerender();toast('Alertas configuradas.','ok')})};
+ACT.camServ=v=>{if(!camGer()){toast('Solo la Gerencia registra mantenimientos y renovaciones.','wa');return}const h=camS().veh.find(x=>x.placa===CF.placa)||camS().veh.find(x=>x.activo);if(!h)return;CF.placa=h.placa;const k=camUltKm(h.placa);const m=v==='Mantenimiento';
+ modal(mh(m?'Registrar mantenimiento hecho':'Registrar renovación del SOAT',h.placa)+`<div class="g12" style="margin:0">
+ <div class="c6"><div class="fld"><label for="csF">${m?'Fecha del mantenimiento':'Fecha de compra'}</label><input class="inp" id="csF" type="date" value="${camHoyYMD()}" max="${camHoyYMD()}"></div></div>
+ ${m?`<div class="c6"><div class="fld"><label for="csKm">Km del vehículo ese día</label><input class="inp" id="csKm" inputmode="numeric" value="${k!=null?k:''}"></div></div>
+ <div class="c6"><div class="fld"><label for="csProx">Próximo mantenimiento a los (km)</label><input class="inp" id="csProx" inputmode="numeric" placeholder="${h.mant_cada_km?'Vacío = km + '+camN(h.mant_cada_km):'Ej.: 65000'}"></div></div>`
+ :`<div class="c6"><div class="fld"><label for="csVen">Nuevo vencimiento</label><input class="inp" id="csVen" type="date"></div></div>`}
+ <div class="c6"><div class="fld"><label for="csVal">Valor pagado ($)</label><input class="inp" id="csVal" inputmode="numeric"></div></div>
+ <div class="c${m?'12':'6'}"><div class="fld"><label for="csPro">${m?'Concesionario':'Aseguradora'}</label><input class="inp" id="csPro" maxlength="120"></div></div>
+ <div class="c12"><div class="fld"><label for="csNota">Nota (opcional)</label><input class="inp" id="csNota" maxlength="500" placeholder="${m?'Ej.: mantenimiento de los 60.000 km, cambio de aceite y filtros':'Ej.: póliza n.º…'}"></div></div></div>
+ <div class="mf"><button class="btn ghost" data-act="closeM">Cancelar</button><button class="btn" data-act="camServOk" data-v="${v}">Guardar</button></div>`,'s')};
+ACT.camServOk=async(v,el)=>{const g=id=>(document.getElementById(id)||{}).value||'';const m=v==='Mantenimiento';
+ const p={placa:CF.placa,tipo:v,fecha:g('csF'),valor:g('csVal').trim()===''?'':camNum(g('csVal')),proveedor:g('csPro').trim(),nota:g('csNota').trim()};
+ if(!p.fecha){toast('Escribe la fecha.','wa');return}
+ if(m){p.km=camNum(g('csKm'));if(isNaN(p.km)){toast('Escribe el km del mantenimiento.','wa');return}p.prox_km=g('csProx').trim()===''?'':camNum(g('csProx'))}
+ else{p.vence=g('csVen');if(!p.vence){toast('Escribe la nueva fecha de vencimiento.','wa');return}}
+ await sbAccion(el,'Guardando…',async()=>{const {error}=await SB.rpc('alm_veh_servicio_registrar',{p});if(error)throw error;await camCargar();closeModal();rerender();toast(m?'Mantenimiento registrado: la alerta se reinició.':'SOAT renovado: la alerta se reinició.','ok')})};
+Object.assign(ACT_PERM,{camAvCfg:'cam.admin',camAvCfgOk:'cam.admin',camServOk:'cam.admin'});
 /* ---------- Gerencia: corregir y eliminar ---------- */
 const camLocal=s=>{const d=camD(s);if(!d)return'';const z=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+'T'+z(d.getHours())+':'+z(d.getMinutes())};
 ACT.camEdit=v=>{if(!camGer()){toast('Solo la Gerencia corrige viajes.','wa');return}const x=camS().via.find(a=>a.id===v);if(!x)return;const c=camS();
