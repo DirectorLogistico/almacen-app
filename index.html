@@ -1023,7 +1023,7 @@ const icon=(n,s=20)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24
 'use strict';
 /* ================= Núcleo ================= */
 const BLANCO=!!SEED.blank;
-const VERSION='4.29.0 · bloque 6';
+const VERSION='4.30.0 · bloque 6';
 const SKEY=BLANCO?'latamks_alm_blanco_v1':'latamks_alm_maqueta_v22',UKEY=BLANCO?'latamks_alm_ui_blanco':'latamks_alm_ui_v2';
 const hoyReal=()=>{const t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
 let HOY=BLANCO?hoyReal():SEED.hoy;
@@ -8880,7 +8880,7 @@ function kMiTecnico(){if(!U.user||U.user.rol!=='Producción')return null;
 {const _k1=ACT.k1;ACT.k1=function(){const r=_k1.apply(this,arguments);if(K.eppPend&&K.tec&&U.kiosk){K.eppPend=false;K.mode='pedir';K.proy='EPP';K.step=4;K.sel={};K.q='';K.dest=(typeof kEppElige==='function'&&kEppElige())?'':K.tec.cod;renderKiosk()}return r}}
 {const _ko=ACT.kioskOut;ACT.kioskOut=function(){K.eppPend=false;return _ko.apply(this,arguments)}}
 {const _ki=ACT.kioskIn;ACT.kioskIn=function(){const r=_ki.apply(this,arguments);if(U.kiosk&&K.tec&&!K.tec.lider&&K.step===2&&!(typeof auxPideBOM==='function'&&auxPideBOM())){K.mode='pedir';K.step=3;renderKiosk()}return r}}
-/* ================= v4.28.0 · Camioneta: salidas y llegadas de la PVW070 (v4.28.1: varias paradas por salida · v4.28.2: motivo escrito y opcional · v4.29.0: alertas de mantenimiento y SOAT) =================
+/* ================= v4.28.0 · Camioneta: salidas y llegadas de la PVW070 (v4.28.1: varias paradas por salida · v4.28.2: motivo escrito y opcional · v4.29.0: alertas de mantenimiento y SOAT · v4.30.0: ubicación en tiempo real) =================
    Auxiliar (Deivis) registra salida y llegada desde el celular; Gerencia ve el panel, corrige, elimina,
    administra las listas y descarga el formato de Excel. Sin señal: el registro queda en el celular con su
    hora real y un número único, y se envía solo al volver el internet (la base no lo duplica). */
@@ -8921,6 +8921,7 @@ async function camCargar(){const c=camS();
   (l.data||[]).forEach(x=>{if(x.activo&&c.lis[x.tipo])c.lis[x.tipo].push(x.valor)});
   c.via=t.data||[];c.err='';
   try{const s=await SB.from('alm_veh_servicios').select('*').order('fecha',{ascending:false}).order('id',{ascending:false}).limit(500);if(s.error)throw s.error;c.serv=s.data||[];c.serr=''}catch(e){c.serv=[];c.serr='falta'}
+  c.gps={};if(camGer()||(U.user==null)){try{const g=await SB.from('alm_veh_gps').select('placa,enlace,actualizado_en,por');if(!g.error)(g.data||[]).forEach(x=>c.gps[x.placa]=x);c.gerr=g.error?'falta':''}catch(e){c.gerr='falta'}}
   camCache()}
  catch(e){console.error(e);c.err=/alm_veh|relation|does not exist|schema cache/i.test(String(e.message||e))?'falta':'red'}}
 const _cdCam=cargarDatos;
@@ -9008,6 +9009,8 @@ document.head.insertAdjacentHTML('beforeend',`<style id="camCss">
 .camal{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--bd);font-size:13px}.camal:last-child{border-bottom:0}
 .campar{border:1px solid var(--bd);border-radius:14px;padding:12px;margin-bottom:10px;background:rgba(27,42,107,.03)}.campar-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 .campar .copt{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.campar .copt button{min-height:46px;font-size:13px;padding:6px 8px}
+.camgps{display:block;width:100%;height:460px;border:1px solid var(--bd);border-radius:12px;background:var(--bd)}
+@media(max-width:560px){.camgps{height:360px}}
 .camoff{min-height:100vh;padding:16px 14px 40px;background:var(--bg)}
 @media(max-width:560px){.copt.c5{grid-template-columns:repeat(3,minmax(0,1fr))}.camres{grid-template-columns:1fr 1fr}}
 </style>`);
@@ -9160,6 +9163,7 @@ function camPanel(){
  const alH=A.length?A.slice(0,30).map(a=>`<div class="camal">${icon(icA[a.t],18)}<div style="flex:1;min-width:0"><b>${a.txt}</b><div class="sub">${a.sub} · ${camF(a.v.salida_en)} · ${esc(a.v.destino)}</div></div>${camGer()&&!a.v._pend?`<button class="btn link sm" data-act="camEdit" data-v="${a.v.id}">Revisar</button>`:''}</div>`).join(''):empty('Sin alertas en el mes','check');
  return`<div class="fbar"><select class="sel" id="camMes">${meses.map(m=>`<option value="${m}" ${m===mes?'selected':''}>${camMesTxt(m)}</option>`).join('')}</select><div class="sp"></div><button class="btn ghost sm" data-act="camXls" data-v="${mes}">${icon('xls',16)}Formato Excel</button></div>
  <div class="card" style="margin-bottom:16px"><div class="ch"><div><h3>Estado actual</h3><p>Dónde está cada vehículo ahora mismo</p></div></div>${estado}${c.veh.filter(v=>v.activo).map(v=>camAvHtml(v.placa)).join('')?`<div style="margin-top:12px">${c.veh.filter(v=>v.activo).map(v=>camAvHtml(v.placa)).join('')}</div>`:''}</div>
+ ${camMapa()}
  ${kpis}
  <div class="g12"><div class="c8"><div class="card"><div class="ch"><div><h3>Km por día</h3><p>${camMesTxt(mes)} · ${camN(t.km)} km</p></div></div>${t.km?colDia:empty('Sin viajes cerrados en el mes','bars')}</div></div>
  <div class="c4"><div class="card"><div class="ch"><div><h3>Cumplimiento</h3><p>Calidad del registro</p></div></div>${cumH}</div></div></div>
@@ -9225,6 +9229,23 @@ ACT.camServOk=async(v,el)=>{const g=id=>(document.getElementById(id)||{}).value|
  else{p.vence=g('csVen');if(!p.vence){toast('Escribe la nueva fecha de vencimiento.','wa');return}}
  await sbAccion(el,'Guardando…',async()=>{const {error}=await SB.rpc('alm_veh_servicio_registrar',{p});if(error)throw error;await camCargar();closeModal();rerender();toast(m?'Mantenimiento registrado: la alerta se reinició.':'SOAT renovado: la alerta se reinició.','ok')})};
 Object.assign(ACT_PERM,{camAvCfg:'cam.admin',camAvCfgOk:'cam.admin',camServOk:'cam.admin'});
+/* ---------- Gerencia: ubicación en tiempo real (enlace de seguimiento de QuickLink / Guardian JAC) ---------- */
+function camMapa(){if(!camGer())return'';const c=camS();const h=c.veh.find(v=>v.activo);if(!h)return'';
+ if(c.gerr==='falta')return`<div class="note" style="margin-bottom:16px">${icon('pin',16)}<span>Para ver la ubicación en tiempo real falta instalar en Supabase el <b>SQL 53 · GPS</b>.</span></div>`;
+ const g=(c.gps||{})[h.placa];
+ if(!g)return`<div class="card" style="margin-bottom:16px"><div class="ch"><div><h3>${icon('pin',18)} Ubicación en tiempo real</h3><p>Pega el enlace de seguimiento que genera Guardian JAC (QuickLink)</p></div><button class="btn sm" data-act="camGps" data-v="${h.placa}">${icon('plus',16)}Pegar enlace</button></div></div>`;
+ return`<div class="card" style="margin-bottom:16px"><div class="ch"><div><h3>${icon('pin',18)} Ubicación en tiempo real · ${h.placa}</h3><p>Mapa de QuickLink (Guardian JAC). Enlace guardado por ${esc(g.por)} el ${camF(g.actualizado_en)}.</p></div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap"><a class="btn ghost sm" href="${esc(g.enlace)}" target="_blank" rel="noopener noreferrer">${icon('route',16)}Abrir el mapa en otra pestaña</a><button class="btn ghost sm" data-act="camGps" data-v="${h.placa}">${icon('edit',16)}Cambiar enlace</button></div></div>
+  <iframe class="camgps" src="${esc(g.enlace)}" title="Ubicación de la camioneta" loading="lazy" referrerpolicy="no-referrer"></iframe>
+  <p class="mut3" style="font-size:12px;margin:8px 0 0">Si el mapa no aparece o dice que el enlace venció, genera uno nuevo en Guardian JAC y pégalo con «Cambiar enlace».</p></div>`}
+ACT.camGps=v=>{if(!camGer())return;const g=(camS().gps||{})[v];
+ modal(mh('Enlace de seguimiento · '+v,'En Guardian JAC, comparte la ubicación y copia el enlace (empieza por https://plataforma.quicklink.com.co/…).')+`<div class="fld"><label for="cgE">Enlace</label><input class="inp" id="cgE" value="${esc(g?g.enlace:'')}" placeholder="https://plataforma.quicklink.com.co/shared?token=…" autocomplete="off"></div>
+ <div class="note" style="margin-top:10px">${icon('shield',16)}<span>Este enlace es como una llave: quien lo tenga ve dónde está la camioneta. Se guarda protegido y solo lo ve la Gerencia. No lo publiques en grupos.</span></div>
+ <div class="mf">${g?`<button class="btn ghost" data-act="camGpsOk" data-v="${v}|quitar" style="margin-right:auto;color:#B91C1C">Quitar enlace</button>`:''}<button class="btn ghost" data-act="closeM">Cancelar</button><button class="btn" data-act="camGpsOk" data-v="${v}|">Guardar</button></div>`,'s')};
+ACT.camGpsOk=async(v,el)=>{const [placa,q]=v.split('|');const e=q==='quitar'?'':((document.getElementById('cgE')||{}).value||'').trim();
+ if(q!=='quitar'&&!/^https:\/\/\S{8,}$/.test(e)){toast('Pega el enlace completo (debe empezar por https://).','wa');return}
+ await sbAccion(el,'Guardando…',async()=>{const {error}=await SB.rpc('alm_veh_gps_guardar',{p_placa:placa,p_enlace:e});if(error)throw error;await camCargar();closeModal();rerender();toast(e?'Enlace guardado: el mapa ya aparece en el Panel.':'Enlace quitado.','ok')})};
+Object.assign(ACT_PERM,{camGps:'cam.admin',camGpsOk:'cam.admin'});
 /* ---------- Gerencia: corregir y eliminar ---------- */
 const camLocal=s=>{const d=camD(s);if(!d)return'';const z=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+'T'+z(d.getHours())+':'+z(d.getMinutes())};
 ACT.camEdit=v=>{if(!camGer()){toast('Solo la Gerencia corrige viajes.','wa');return}const x=camS().via.find(a=>a.id===v);if(!x)return;const c=camS();
