@@ -1023,7 +1023,7 @@ const icon=(n,s=20)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24
 'use strict';
 /* ================= Núcleo ================= */
 const BLANCO=!!SEED.blank;
-const VERSION='4.28.1 · bloque 6';
+const VERSION='4.28.2 · bloque 6';
 const SKEY=BLANCO?'latamks_alm_blanco_v1':'latamks_alm_maqueta_v22',UKEY=BLANCO?'latamks_alm_ui_blanco':'latamks_alm_ui_v2';
 const hoyReal=()=>{const t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
 let HOY=BLANCO?hoyReal():SEED.hoy;
@@ -8880,7 +8880,7 @@ function kMiTecnico(){if(!U.user||U.user.rol!=='Producción')return null;
 {const _k1=ACT.k1;ACT.k1=function(){const r=_k1.apply(this,arguments);if(K.eppPend&&K.tec&&U.kiosk){K.eppPend=false;K.mode='pedir';K.proy='EPP';K.step=4;K.sel={};K.q='';K.dest=(typeof kEppElige==='function'&&kEppElige())?'':K.tec.cod;renderKiosk()}return r}}
 {const _ko=ACT.kioskOut;ACT.kioskOut=function(){K.eppPend=false;return _ko.apply(this,arguments)}}
 {const _ki=ACT.kioskIn;ACT.kioskIn=function(){const r=_ki.apply(this,arguments);if(U.kiosk&&K.tec&&!K.tec.lider&&K.step===2&&!(typeof auxPideBOM==='function'&&auxPideBOM())){K.mode='pedir';K.step=3;renderKiosk()}return r}}
-/* ================= v4.28.0 · Camioneta: salidas y llegadas de la PVW070 (v4.28.1: varias paradas por salida) =================
+/* ================= v4.28.0 · Camioneta: salidas y llegadas de la PVW070 (v4.28.1: varias paradas por salida · v4.28.2: motivo escrito y opcional) =================
    Auxiliar (Deivis) registra salida y llegada desde el celular; Gerencia ve el panel, corrige, elimina,
    administra las listas y descarga el formato de Excel. Sin señal: el registro queda en el celular con su
    hora real y un número único, y se envía solo al volver el internet (la base no lo duplica). */
@@ -8933,9 +8933,11 @@ function camViajes(){const c=camS();const L=c.via.map(v=>Object.assign({},v));
  return L.sort((a,b)=>camD(b.salida_en)-camD(a.salida_en))}
 const camPar=v=>Array.isArray(v.paradas)&&v.paradas.length?v.paradas:[{destino:v.destino||'',motivo:v.motivo||''}];
 const camJD=P=>P.map(x=>x.destino).join(' → ');
-const camJM=P=>[...new Set(P.map(x=>x.motivo))].join(' · ');
+const camJM=P=>[...new Set(P.map(x=>String(x.motivo||'').trim()).filter(Boolean))].join(' · ');
 function camSug(){const c=camS();const n={};camViajes().forEach(v=>camPar(v).forEach(x=>{const k=String(x.destino||'').trim();if(k)n[k]=(n[k]||0)+1}));
  const L=Object.entries(n).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);return[...new Set(c.lis.destino.concat(L))].slice(0,80)}
+function camSugM(){const c=camS();const n={};camViajes().forEach(v=>camPar(v).forEach(x=>{const k=String(x.motivo||'').trim();if(k)n[k]=(n[k]||0)+1}));
+ return[...new Set(c.lis.motivo.filter(m=>m!=='Otro').concat(Object.entries(n).sort((a,b)=>b[1]-a[1]).map(x=>x[0])))].slice(0,80)}
 const camAbierta=placa=>camViajes().find(v=>v.placa===placa&&v.estado==='Abierta');
 function camUltKm(placa){const v=camViajes().find(x=>x.placa===placa);if(v)return +(v.km_llegada!=null?v.km_llegada:v.km_salida);const h=camS().veh.find(x=>x.placa===placa);return h&&h.km_inicial!=null?+h.km_inicial:null}
 /* ---------- Cola sin señal ---------- */
@@ -9034,11 +9036,10 @@ function camFormSalida(){
   <div class="mut3" style="font-size:12.5px;margin-top:6px">${ult==null?'Primer viaje: escribe el km que marca el tablero.':`Último km registrado: <b>${camN(ult)}</b>. Si es distinto, te pedimos confirmarlo y el viaje queda para revisión.`}</div>
   <div class="camsec">Combustible</div>${camOpts('comb',CAM_COMB,'c5')}
   <div class="camsec">Recorrido · ${CF.par.length} parada${CF.par.length===1?'':'s'}</div>
-  <datalist id="camDestL">${camSug().map(d=>`<option value="${esc(d)}">`).join('')}</datalist>
+  <datalist id="camDestL">${camSug().map(d=>`<option value="${esc(d)}">`).join('')}</datalist><datalist id="camMotL">${camSugM().map(d=>`<option value="${esc(d)}">`).join('')}</datalist>
   ${CF.par.map((x,i)=>`<div class="campar"><div class="campar-h"><b>Parada ${i+1}</b>${CF.par.length>1?`<button type="button" class="btn link sm" data-act="camParDel" data-v="${i}" style="color:#B91C1C">${icon('x',14)}Quitar</button>`:''}</div>
    <input class="inp big" data-camd="${i}" list="camDestL" placeholder="Escribe el destino (ej.: Puerto de Barranquilla)" value="${esc(x.d||'')}" maxlength="120" autocomplete="off">
-   <div class="mut3" style="font-size:12px;margin:10px 0 6px">Motivo</div>
-   <div class="copt">${c.lis.motivo.map(m=>`<button type="button" class="${x.m===m?'on':''}" data-act="camParMot" data-i="${i}" data-v="${esc(m)}">${esc(m)}</button>`).join('')}</div></div>`).join('')}
+   <input class="inp" data-camm="${i}" list="camMotL" style="margin-top:8px" placeholder="Motivo (opcional)" value="${esc(x.m||'')}" maxlength="120" autocomplete="off"></div>`).join('')}
   ${CF.par.length<10?`<button type="button" class="btn ghost" style="width:100%;margin-top:8px;height:48px" data-act="camParAdd">${icon('plus',18)}Agregar otra parada</button>`:''}
   <div class="camsec">Autorizado por</div>${camOpts('autoriza',c.lis.autoriza,'c2')}
   <div class="camsec" style="display:flex;justify-content:space-between;align-items:center"><span>Inspección antes de salir · ${nOk} de 8</span><button class="btn ghost sm" data-act="camInspTodo">${icon('check',15)}Todo bien</button></div>
@@ -9049,7 +9050,7 @@ function camFormLlegada(v){
  const ahora=new Date().toISOString();
  return`<div class="card" style="margin-bottom:14px"><div class="ch"><div><h3>Salida registrada</h3><p>${v._pend?'<span class="camtag pe">Pendiente de envío</span>':'<span class="camtag ok">Enviada</span>'}</p></div></div>
   <div class="camres"><div><small>Conductor</small><b>${esc(v.conductor)}</b></div><div><small>Salió</small><b>${camF(v.salida_en)} · ${camHM(v.salida_en)}</b></div>
-  <div style="grid-column:1/-1"><small>Recorrido</small>${camPar(v).map((x,i)=>`<div style="padding:3px 0"><b>${i+1}. ${esc(x.destino)}</b> <span class="mut3">· ${esc(x.motivo)}</span></div>`).join('')}</div>
+  <div style="grid-column:1/-1"><small>Recorrido</small>${camPar(v).map((x,i)=>`<div style="padding:3px 0"><b>${i+1}. ${esc(x.destino)}</b>${x.motivo?` <span class="mut3">· ${esc(x.motivo)}</span>`:''}</div>`).join('')}</div>
   <div><small>Km de salida</small><b>${camN(v.km_salida)}</b></div><div><small>Combustible</small><b>${esc(v.comb_salida)}</b></div></div></div>
   <div class="card"><div class="ch"><div><h3>Registrar llegada</h3><p>La hora se pone sola.</p></div></div>
   <div class="camsec">Hora de llegada</div><div class="camro"><span>${camF(ahora)}</span><b id="camReloj">${camHM(ahora)}</b></div>
@@ -9062,7 +9063,7 @@ function camFormLlegada(v){
   <button class="btn big" style="margin-top:18px" data-act="camLlegar" data-v="${v.id}">${icon('pin',20)}Registrar llegada</button></div>`}
 /* Guarda lo escrito antes de volver a pintar la pantalla */
 function camGrab(){const g=(id,k)=>{const e=document.getElementById(id);if(e)CF[k]=e.value};
- g('camKm','km');document.querySelectorAll('[data-camd]').forEach(e=>{const i=+e.dataset.camd;if(CF.par&&CF.par[i])CF.par[i].d=e.value});g('camInspNov','inspNov');g('camKmL','kmL');g('camGal','gal');g('camVal','val');g('camNov','nov')}
+ g('camKm','km');document.querySelectorAll('[data-camd]').forEach(e=>{const i=+e.dataset.camd;if(CF.par&&CF.par[i])CF.par[i].d=e.value});document.querySelectorAll('[data-camm]').forEach(e=>{const i=+e.dataset.camm;if(CF.par&&CF.par[i])CF.par[i].m=e.value});g('camInspNov','inspNov');g('camKmL','kmL');g('camGal','gal');g('camVal','val');g('camNov','nov')}
 ACT.camPick=(v,el)=>{camGrab();CF[el.dataset.k]=v;rerender()};
 ACT.camParMot=(v,el)=>{camGrab();const i=+el.dataset.i;if(CF.par[i])CF.par[i].m=v;rerender()};
 ACT.camParAdd=()=>{camGrab();if(CF.par.length<10)CF.par.push({d:'',m:''});rerender();setTimeout(()=>{const L=document.querySelectorAll('[data-camd]');const e=L[L.length-1];if(e){e.scrollIntoView({block:'center'});e.focus()}},60)};
@@ -9074,9 +9075,9 @@ document.addEventListener('change',e=>{if(e.target&&e.target.id==='camMes'){U.f.
 setInterval(()=>{const r=document.getElementById('camReloj');if(r)r.textContent=camHM(new Date().toISOString())},20000);
 const camNum=s=>{s=String(s==null?'':s).trim().replace(/\s/g,'');if(!s)return NaN;if(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s))s=s.replace(/\./g,'').replace(',','.');else s=s.replace(',','.');return +s};
 ACT.camSalir=()=>{camGrab();const c=camS();
- const km=camNum(CF.km);const par=(CF.par||[]).map(x=>({destino:String(x.d||'').trim().replace(/\s+/g,' '),motivo:x.m||''}));const pi=par.findIndex(x=>x.destino.length<2||!x.motivo);
+ const km=camNum(CF.km);const par=(CF.par||[]).map(x=>({destino:String(x.d||'').trim().replace(/\s+/g,' '),motivo:String(x.m||'').trim().replace(/\s+/g,' ')}));const pi=par.findIndex(x=>x.destino.length<2);
  const nOk=CAM_INSP.filter(i=>CF.insp&&CF.insp[i[0]]).length;const nov=String(CF.inspNov||'').trim();
- const falta=!CF.conductor?'Escoge el conductor.':isNaN(km)||km<0?'Escribe el km de salida.':!CF.comb?'Marca el combustible.':pi>=0?(par[pi].destino.length<2?'Parada '+(pi+1)+': escribe el destino.':'Parada '+(pi+1)+': escoge el motivo.'):!CF.autoriza?'Escoge quién autoriza.':nOk<8&&nov.length<5?'Inspección: marca los 8 puntos o escribe la novedad encontrada.':'';
+ const falta=!CF.conductor?'Escoge el conductor.':isNaN(km)||km<0?'Escribe el km de salida.':!CF.comb?'Marca el combustible.':pi>=0?'Parada '+(pi+1)+': escribe el destino.':!CF.autoriza?'Escoge quién autoriza.':nOk<8&&nov.length<5?'Inspección: marca los 8 puntos o escribe la novedad encontrada.':'';
  if(falta){toast(falta,'wa');return}
  if(camAbierta(CF.placa)){toast('Ya hay una salida abierta: registra primero la llegada.','wa');return}
  const ult=camUltKm(CF.placa);
@@ -9099,7 +9100,7 @@ ACT.camDescartarOk=()=>{const i=CAMQ.findIndex(q=>q.st==='err');if(i<0)return;co
 /* ---------- Mis registros (Auxiliar) ---------- */
 function camMis(){const L=camViajes().slice(0,40);
  return`<div class="camw">${camColaHtml()}<div class="card"><div class="ch"><div><h3>Últimos viajes</h3><p>Lo pendiente se envía solo cuando hay internet. Un viaje cerrado solo lo corrige la Gerencia.</p></div></div>
- ${L.length?L.map(v=>`<div class="camal"><div style="flex:1;min-width:0"><b>${camF(v.salida_en)} · ${camHM(v.salida_en)}${v.llegada_en?' – '+camHM(v.llegada_en):''}</b> ${v._pend||v._pendL?'<span class="camtag pe">Pendiente</span>':v.estado==='Abierta'?'<span class="camtag ru">En ruta</span>':'<span class="camtag ok">Enviado</span>'}<div class="sub">${esc(v.destino)} · ${esc(v.motivo)} · ${esc(v.conductor)}</div></div><div style="text-align:right"><b>${v.km_llegada!=null?camN(camKm(v))+' km':'—'}</b><div class="sub">${camN(v.km_salida)}${v.km_llegada!=null?' → '+camN(v.km_llegada):''}</div></div></div>`).join(''):empty('Todavía no hay viajes registrados','truck')}</div></div>`}
+ ${L.length?L.map(v=>`<div class="camal"><div style="flex:1;min-width:0"><b>${camF(v.salida_en)} · ${camHM(v.salida_en)}${v.llegada_en?' – '+camHM(v.llegada_en):''}</b> ${v._pend||v._pendL?'<span class="camtag pe">Pendiente</span>':v.estado==='Abierta'?'<span class="camtag ru">En ruta</span>':'<span class="camtag ok">Enviado</span>'}<div class="sub">${[v.destino,v.motivo,v.conductor].filter(Boolean).map(esc).join(' · ')}</div></div><div style="text-align:right"><b>${v.km_llegada!=null?camN(camKm(v))+' km':'—'}</b><div class="sub">${camN(v.km_salida)}${v.km_llegada!=null?' → '+camN(v.km_llegada):''}</div></div></div>`).join(''):empty('Todavía no hay viajes registrados','truck')}</div></div>`}
 /* ---------- Indicadores ---------- */
 function camAlertas(L,mes){const A=[];const lista=L.filter(v=>!mes||camMesDe(v.salida_en)===mes);
  const porPlaca={};camViajes().slice().sort((a,b)=>camD(a.salida_en)-camD(b.salida_en)).forEach(v=>{(porPlaca[v.placa]=porPlaca[v.placa]||[]).push(v)});
@@ -9135,7 +9136,7 @@ function camPanel(){
  const colDia=`<div class="camcol" role="img" aria-label="Km por día">${kd.map((v,i)=>`<div title="${i+1} de ${MESL[mm-1].toLowerCase()}: ${camN(v)} km"><i style="height:${v?Math.max(3,v/mx*100):0}%"></i><span>${(i+1)%5===0||i===0?i+1:''}</span></div>`).join('')}</div>`;
  const grp=(f,val)=>{const m={};L.forEach(v=>{const g=f(v);m[g]=(m[g]||0)+val(v)});return Object.entries(m).sort((a,b)=>b[1]-a[1]).map(([l,v])=>({l:esc(l),v}))};
  const porCond=wHbars(grp(v=>v.conductor,v=>camKm(v)),v=>camN(v)+' km');
- const mc={};L.forEach(v=>[...new Set(camPar(v).map(x=>x.motivo))].forEach(m=>mc[m]=(mc[m]||0)+1));
+ const mc={};L.forEach(v=>[...new Set(camPar(v).map(x=>String(x.motivo||'').trim()).filter(Boolean))].forEach(m=>mc[m]=(mc[m]||0)+1));
  const porMot=wHbars(Object.entries(mc).sort((a,b)=>b[1]-a[1]).map(([l,v])=>({l:esc(l),v})),v=>camN(v));
  const D={};L.forEach(v=>{const P=camPar(v),k=P.length;P.forEach(x=>{const nm=String(x.destino||'').trim()||'—';const d=D[nm]=D[nm]||{n:0,km:0,h:0,nc:0};d.n++;if(v.estado==='Cerrada'){d.nc++;d.km+=camKm(v)/k;d.h+=camHoras(v)/k}})});
  const tDest=tbl(['Destino','Visitas','Km totales','Km promedio','Tiempo promedio'],Object.entries(D).sort((a,b)=>b[1].n-a[1].n).map(([d,x])=>[`<b>${esc(d)}</b>`,camN(x.n),camN(x.km),x.nc?nf1.format(x.km/x.nc):'—',x.nc?camDur(x.h/x.nc):'—']),[1,2,3,4]);
@@ -9151,7 +9152,7 @@ function camPanel(){
  <div class="g12"><div class="c8"><div class="card"><div class="ch"><div><h3>Km por día</h3><p>${camMesTxt(mes)} · ${camN(t.km)} km</p></div></div>${t.km?colDia:empty('Sin viajes cerrados en el mes','bars')}</div></div>
  <div class="c4"><div class="card"><div class="ch"><div><h3>Cumplimiento</h3><p>Calidad del registro</p></div></div>${cumH}</div></div></div>
  <div class="g12"><div class="c6"><div class="card"><div class="ch"><div><h3>Km por conductor</h3></div></div>${porCond}</div></div>
- <div class="c6"><div class="card"><div class="ch"><div><h3>Salidas por motivo</h3></div></div>${porMot}</div></div></div>
+ <div class="c6"><div class="card"><div class="ch"><div><h3>Salidas por motivo</h3><p>Según el motivo escrito (opcional)</p></div></div>${porMot}</div></div></div>
  <div class="g12"><div class="c6"><div class="card"><div class="ch"><div><h3>Por destino</h3><p>En las salidas con varias paradas, los km y el tiempo se reparten por igual entre las paradas</p></div></div>${tDest}</div></div>
  <div class="c6"><div class="card"><div class="ch"><div><h3>Alertas <span class="cnt">${A.length}</span></h3><p>Km sin registrar, novedades, inspecciones y salidas largas</p></div></div>${alH}</div></div></div>
  ${camTablaViajes(L,'Detalle de salidas · '+camMesTxt(mes))}`}
@@ -9172,7 +9173,7 @@ ACT.camEdit=v=>{if(!camGer()){toast('Solo la Gerencia corrige viajes.','wa');ret
  const f=(l,h)=>`<div class="c6"><div class="fld"><label>${l}</label>${h}</div></div>`;
  modal(mh('Corregir viaje',`${x.placa} · ${camF(x.salida_en)} · ${esc(x.destino)}`)+`<div class="g12" style="margin:0">
   ${f('Conductor',sel('ceCond',c.lis.conductor,x.conductor))}${f('Autorizó',sel('ceAut',c.lis.autoriza,x.autoriza))}
-  <div class="c12"><div class="fld"><label>Recorrido (paradas)</label><datalist id="ceDestL">${camSug().map(d=>`<option value="${esc(d)}">`).join('')}</datalist><div id="cePars">${camPar(x).map(p=>camCePar(p,c)).join('')}</div><button type="button" class="btn ghost sm" style="margin-top:6px" data-act="ceParAdd">${icon('plus',15)}Agregar parada</button></div></div>
+  <div class="c12"><div class="fld"><label>Recorrido (paradas)</label><datalist id="ceDestL">${camSug().map(d=>`<option value="${esc(d)}">`).join('')}</datalist><datalist id="ceMotL">${camSugM().map(d=>`<option value="${esc(d)}">`).join('')}</datalist><div id="cePars">${camPar(x).map(p=>camCePar(p,c)).join('')}</div><button type="button" class="btn ghost sm" style="margin-top:6px" data-act="ceParAdd">${icon('plus',15)}Agregar parada</button></div></div>
   ${f('Salida (fecha y hora)',`<input class="inp" id="ceSal" type="datetime-local" value="${camLocal(x.salida_en)}">`)}${f('Km de salida',`<input class="inp" id="ceKmS" inputmode="decimal" value="${+x.km_salida}">`)}
   ${f('Llegada (fecha y hora)',`<input class="inp" id="ceLle" type="datetime-local" value="${camLocal(x.llegada_en)}">`)}${f('Km de llegada',`<input class="inp" id="ceKmL" inputmode="decimal" value="${x.km_llegada!=null?+x.km_llegada:''}">`)}
   ${f('Combustible salida',sel('ceCs',CAM_COMB,x.comb_salida))}${f('Combustible llegada',sel('ceCl',['—'].concat(CAM_COMB),x.comb_llegada||'—'))}
@@ -9181,12 +9182,12 @@ ACT.camEdit=v=>{if(!camGer()){toast('Solo la Gerencia corrige viajes.','wa');ret
   ${x.revisar_km?`<div class="c12"><label class="chk"><input type="checkbox" id="ceRev"><span>Ya revisé el km de salida (${camN(x.km_salida)}; el último registrado era ${x.km_sugerido!=null?camN(x.km_sugerido):'—'}): quitar la marca de revisión</span></label></div>`:''}
   <div class="c12"><div class="fld"><label>Motivo de la corrección (obligatorio)</label><input class="inp" id="ceNota" placeholder="Ej.: km confirmado con el GPS"></div></div></div>
   <div class="mf"><button class="btn ghost" data-act="closeM">Cancelar</button><button class="btn" data-act="camEditOk" data-v="${x.id}">Guardar corrección</button></div>`,'w')};
-function camCePar(p,c){return`<div class="cepar" style="display:grid;grid-template-columns:1fr 1fr 34px;gap:8px;margin-bottom:6px"><input class="inp" data-ced list="ceDestL" value="${esc(p.destino||'')}" placeholder="Destino"><select class="sel" data-cem>${[...new Set(c.lis.motivo.concat(p.motivo?[p.motivo]:[]))].map(o=>`<option ${o===p.motivo?'selected':''}>${esc(o)}</option>`).join('')}</select><button type="button" class="ib" data-act="ceParDel" aria-label="Quitar parada">${icon('x',15)}</button></div>`}
+function camCePar(p,c){return`<div class="cepar" style="display:grid;grid-template-columns:1fr 1fr 34px;gap:8px;margin-bottom:6px"><input class="inp" data-ced list="ceDestL" value="${esc(p.destino||'')}" placeholder="Destino"><input class="inp" data-cem list="ceMotL" value="${esc(p.motivo||'')}" placeholder="Motivo (opcional)"><button type="button" class="ib" data-act="ceParDel" aria-label="Quitar parada">${icon('x',15)}</button></div>`}
 ACT.ceParAdd=()=>{const w=document.getElementById('cePars');if(w)w.insertAdjacentHTML('beforeend',camCePar({destino:'',motivo:''},camS()))};
 ACT.ceParDel=(v,el)=>{const w=document.getElementById('cePars');if(w&&w.children.length>1)el.closest('.cepar').remove();else toast('Debe quedar al menos una parada.','wa')};
 ACT.camEditOk=async(v,el)=>{const g=id=>(document.getElementById(id)||{}).value||'';const iso=s=>s?new Date(s).toISOString():'';
  const gal=camNum(g('ceGal')),val=camNum(g('ceVal'));const t=!isNaN(gal)&&gal>0;
- const pars=[...document.querySelectorAll('#cePars .cepar')].map(r=>({destino:r.querySelector('[data-ced]').value.trim(),motivo:r.querySelector('[data-cem]').value}));
+ const pars=[...document.querySelectorAll('#cePars .cepar')].map(r=>({destino:r.querySelector('[data-ced]').value.trim(),motivo:r.querySelector('[data-cem]').value.trim()}));
  if(pars.some(x=>x.destino.length<2)){toast('Escribe el destino de cada parada.','wa');return}
  const p={id:v,conductor:g('ceCond'),autoriza:g('ceAut'),paradas:pars,salida_en:iso(g('ceSal')),km_salida:camNum(g('ceKmS')),comb_salida:g('ceCs'),
   llegada_en:iso(g('ceLle')),km_llegada:g('ceKmL')===''?'':camNum(g('ceKmL')),comb_llegada:g('ceCl')==='—'?'':g('ceCl'),novedades:g('ceNov'),tanqueo:t,galones:t?gal:'',valor:t?val:'',revisado:!!(document.getElementById('ceRev')||{}).checked,nota:g('ceNota').trim()};
@@ -9207,7 +9208,7 @@ function camListas(){const c=camS();const all=c.lisAll||[];
  ${tbl(['Placa','Nombre','Km inicial','Estado',''],c.veh.map(h=>[`<b>${h.placa}</b>`,esc(h.nombre||''),h.km_inicial!=null?camN(h.km_inicial):'<span class="mut3">sin definir</span>',h.activo?st('Activo'):st('Inactivo'),`<button class="btn link sm" data-act="camVeh" data-v="${h.placa}">${icon('edit',14)}Editar</button>`]))}
  <button class="btn ghost sm" style="margin-top:10px" data-act="camVeh" data-v="">${icon('plus',16)}Agregar vehículo</button></div></div></div>
  <div class="g12">${bloque('conductor','Conductores','Quién maneja')}${bloque('autoriza','Autorizado por','Quién autoriza las salidas')}</div>
- <div class="g12">${bloque('destino','Destinos sugeridos','Aparecen como sugerencia cuando el conductor escribe el destino')}${bloque('motivo','Motivos','Por qué sale el vehículo')}</div>`}
+ <div class="g12">${bloque('destino','Destinos sugeridos','Aparecen como sugerencia cuando el conductor escribe el destino')}${bloque('motivo','Motivos sugeridos','Aparecen como sugerencia cuando el conductor escribe el motivo')}</div>`}
 ACT.camLisAdd=async(t,el)=>{const i=document.getElementById('camLis_'+t);const v=(i&&i.value||'').trim();if(v.length<2){toast('Escribe el nombre.','wa');return}
  await sbAccion(el,'…',async()=>{const {error}=await SB.rpc('alm_veh_lista_guardar',{p_tipo:t,p_valor:v,p_activo:true});if(error)throw error;await camCargar();rerender();toast('Agregado a la lista.','ok')})};
 ACT.camLisTog=async(v,el)=>{const [t,val,a]=v.split('|');await sbAccion(el,'…',async()=>{const {error}=await SB.rpc('alm_veh_lista_guardar',{p_tipo:t,p_valor:val,p_activo:a==='1'});if(error)throw error;await camCargar();rerender()})};
